@@ -10,6 +10,7 @@ colorama==0.4.6
 cpsat-logutils==1.0.0
 et_xmlfile==2.0.0
 h11==0.16.0
+highspy==1.16.1
 idna==3.22
 iniconfig==2.3.1
 itsdangerous==2.2.0
