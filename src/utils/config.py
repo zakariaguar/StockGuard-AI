@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import os
 from pathlib import Path
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -45,21 +45,28 @@ def get_app_paths() -> AppPaths:
 
 
 def get_database_config(env_path: Path | None = None) -> DatabaseConfig:
-    """Charge la configuration MySQL depuis `.env` sans ouvrir de connexion."""
-    target_env = env_path or (PROJECT_ROOT / ".env")
-    if target_env.exists():
-        load_dotenv(dotenv_path=target_env, override=False)
+    """Charge la configuration MySQL depuis `.env` sans muter `os.environ` ni ouvrir de connexion."""
+    if env_path is not None:
+        file_values = dotenv_values(env_path) if env_path.exists() else {}
+        merged = {k: v for k, v in file_values.items() if v is not None}
+    else:
+        default_env = PROJECT_ROOT / ".env"
+        file_values = dotenv_values(default_env) if default_env.exists() else {}
+        merged = {k: v for k, v in file_values.items() if v is not None}
+        for key in ("DB_HOST", "DB_PORT", "DB_USER", "DB_PASSWORD", "DB_NAME"):
+            if key in os.environ:
+                merged[key] = os.environ[key]
 
-    raw_port = os.getenv("DB_PORT", "3306").strip() or "3306"
+    raw_port = str(merged.get("DB_PORT", "3306")).strip() or "3306"
     try:
         port = int(raw_port)
     except ValueError as exc:
         raise ValueError(f"Port MySQL invalide dans DB_PORT : {raw_port!r}") from exc
 
     return DatabaseConfig(
-        host=os.getenv("DB_HOST", "localhost").strip(),
+        host=str(merged.get("DB_HOST", "localhost")).strip(),
         port=port,
-        user=os.getenv("DB_USER", "stockguard_user").strip(),
-        password=os.getenv("DB_PASSWORD", ""),
-        database=os.getenv("DB_NAME", "stockguard_ai").strip(),
+        user=str(merged.get("DB_USER", "stockguard_user")).strip(),
+        password=str(merged.get("DB_PASSWORD", "")),
+        database=str(merged.get("DB_NAME", "stockguard_ai")).strip(),
     )

@@ -1,6 +1,6 @@
 # Conception de la base de données MySQL (`stockguard_ai`)
 
-> **Statut Phase 1 :** Ce document définit l'architecture logique des 12 entités relationnelles. La création effective de la base MySQL, des scripts SQL (`sql/`) et des modèles SQLAlchemy (`src/database/`) sera réalisée en **Phase 2**.
+> **Statut Phase 2 :** Schéma créé et validé sur MySQL Server 8.0.46 (`stockguard_ai`) avec 12 tables, 21 clés étrangères, 37 contraintes `CHECK`, 35 index, scripts SQL idempotents (`sql/`), modèles ORM SQLAlchemy 2.x (`src/database/models.py`) et magasin de démonstration (`DEMO-STORE-01`).
 
 ## 1. Principes de modélisation
 

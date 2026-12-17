@@ -1,1 +1,55 @@
-"""Couche d'accès aux données MySQL (modèles SQLAlchemy et connexion — Phase 2)."""
+"""Couche d'accès aux données MySQL (modèles ORM, connexion et dépôt cloisonné par magasin)."""
+
+from src.database.connection import (
+    DEMO_STORE_CODE,
+    DEMO_STORE_NAME,
+    build_mysql_url,
+    check_connection,
+    create_mysql_engine,
+    create_session_factory,
+    ensure_demo_store,
+    initialize_database,
+    session_scope,
+)
+from src.database.models import (
+    Alert,
+    Base,
+    Forecast,
+    ImportRecord,
+    Inventory,
+    OptimizationResult,
+    Product,
+    PurchaseOrder,
+    Sale,
+    Simulation,
+    Store,
+    Supplier,
+    User,
+)
+from src.database.repository import StoreScopedRepository
+
+__all__ = [
+    "Alert",
+    "Base",
+    "DEMO_STORE_CODE",
+    "DEMO_STORE_NAME",
+    "Forecast",
+    "ImportRecord",
+    "Inventory",
+    "OptimizationResult",
+    "Product",
+    "PurchaseOrder",
+    "Sale",
+    "Simulation",
+    "Store",
+    "StoreScopedRepository",
+    "Supplier",
+    "User",
+    "build_mysql_url",
+    "check_connection",
+    "create_mysql_engine",
+    "create_session_factory",
+    "ensure_demo_store",
+    "initialize_database",
+    "session_scope",
+]
