@@ -59,8 +59,15 @@ Thumbs.db
 
 # === Données confidentielles et bases de données ===
 data/*
+!data/raw/
+data/raw/*
+!data/raw/.gitkeep
+!data/processed/
+data/processed/*
+!data/processed/.gitkeep
 !data/templates/
 data/templates/*
+!data/templates/.gitkeep
 
 # Fichiers de données confidentielles (modèles CSV vides autorisés)
 *.csv
@@ -95,7 +102,8 @@ data/templates/*
 *.bak
 
 # === Modèles entraînés, journaux et fichiers volumineux ===
-models/
+models/*
+!models/.gitkeep
 *.pkl
 *.joblib
 *.h5

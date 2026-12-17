@@ -1,0 +1,25 @@
+# Plan d'implémentation — StockGuard AI
+
+## Feuille de route en 11 phases
+
+| Phase | Périmètre | Livrables clés | Critère de validation |
+|---|---|---|---|
+| **Phase 1** | Architecture, structure et documentation | Arborescence, `.env.example`, `.streamlit/config.toml`, `docs/`, `PROGRESS.md`, tests socle | `pytest` Phase 1 vert, GitHub à jour |
+| **Phase 2** | Base de données MySQL et connexion | Scripts SQL `sql/`, modèles SQLAlchemy, pool PyMySQL, seed magasin démo | Connexion MySQL OK, CRUD & contraintes testés |
+| **Phase 3** | Dataset UCI Online Retail II & Import (**F1**) | Script téléchargement/nettoyage, modèles CSV vides, pipeline import CSV/Excel | Tests nettoyage, validation colonnes & import MySQL |
+| **Phase 4** | Machine Learning & Évaluation (**F2**) | Features sans fuite, Random Forest + baselines, prévision récursive 7/14/30j, MAE/RMSE/WAPE | Tests absence de fuite & sélection meilleur modèle |
+| **Phase 5** | Ruptures, Surstock & Réappro (**F3, F4, F5**) | Projection stock, détection ruptures/surstock, point de commande & stock de sécurité | Tests cas limites (stock nul, demande nulle, commandes en cours) |
+| **Phase 6** | Optimisation budgétaire (**F6**) | Modèle MILP PuLP 4.3.1 + HiGHS, 4 stratégies dont équilibrée normalisée | Tests intégralité, budget nul, problèmes irréalisables |
+| **Phase 7** | Simulateur de scénarios (**F7**) | Moteur what-if (demande, délai, budget, coûts combinés) avec recalcul complet | Tests comparatifs scénario initial vs simulé |
+| **Phase 8** | Explication & Comparaison (**F8, F9**) | Explications déterministes (sélectionnés & non sélectionnés) + benchmark 3 stratégies | Tests cohérence explications & métriques hors-échantillon |
+| **Phase 9** | Interface complète Streamlit | 10 pages connectées, graphiques Plotly, badge mode démo, multilingue `fr` (+ socle `en`) | Parcours bout-en-bout fonctionnel sans erreur |
+| **Phase 10** | Authentification & Sécurité | Inscription/connexion, Argon2, sessions, isolation stricte par `store_id` | Tests sécurité, autorisations & isolation |
+| **Phase 11** | Documentation finale & Hackathon | Guide utilisateur, jeu de démo reproductible, support présentation | Suite de tests complète verte, dépôt finalisé |
+
+## Garde-fous techniques et scientifiques
+
+1. **Aucune fuite de données** : découpage strictement chronologique ; les variables retardées (`lag_*`, `rolling_*`) sont construites uniquement avec des observations antérieures à la date prédite, et les prévisions multi-jours sont produites de façon récursive.
+2. **Sélection honnête du modèle** : Random Forest est comparé aux baselines simples (moyenne mobile, prévision naïve saisonnière) sur MAE, RMSE et WAPE ; la meilleure méthode mesurée est retenue.
+3. **Limites des ventes historiques** : les ventes historiques sous-estiment la demande réelle lorsqu'il y a eu rupture de stock (demande censurée). Ce biais est documenté.
+4. **Optimisation réaliste** : les quantités commandées au-delà du besoin vendable sur l'horizon étudié ne doivent pas être valorisées comme du chiffre d'affaires/marge réalisé.
+5. **Explications déterministes** : chaque recommandation ou rejet d'un produit par l'optimiseur est justifié par les valeurs numériques exactes issues des calculs, jamais par un LLM.

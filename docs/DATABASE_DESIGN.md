@@ -1,0 +1,50 @@
+# Conception de la base de données MySQL (`stockguard_ai`)
+
+> **Statut Phase 1 :** Ce document définit l'architecture logique des 12 entités relationnelles. La création effective de la base MySQL, des scripts SQL (`sql/`) et des modèles SQLAlchemy (`src/database/`) sera réalisée en **Phase 2**.
+
+## 1. Principes de modélisation
+
+- **SGBD cible** : MySQL Server 8.0.46 (`InnoDB`, encodage `utf8mb4_unicode_ci`).
+- **Isolation multi-magasins dès le départ** : toutes les tables opérationnelles portent une clé étrangère `store_id` référençant `stores(id)`. En phase initiale (avant la Phase 10 d'authentification), un magasin de démonstration unique (`is_demo = TRUE`) est utilisé par défaut.
+- **Traçabilité des données réelles vs simulées** : les tables `products`, `inventory`, `suppliers` et `simulations` distinguent les données importées des paramètres générés pour le mode démonstration.
+
+## 2. Inventaire des 12 entités
+
+| # | Table | Rôle principal | Clés étrangères principales |
+|---|---|---|---|
+| 1 | `users` | Comptes utilisateurs (hachage Argon2 en Phase 10) | `default_store_id -> stores.id` |
+| 2 | `stores` | Magasins / points de vente (isolation logique) | `owner_user_id -> users.id` (nullable en phase démo) |
+| 3 | `suppliers` | Fournisseurs, délais de livraison (`lead_time_days`), minimum de commande | `store_id -> stores.id` |
+| 4 | `products` | Catalogue SKU : prix de vente, coût d'achat, priorité, stock de sécurité, seuil max | `store_id -> stores.id`, `supplier_id -> suppliers.id` |
+| 5 | `sales` | Ventes journalières agrégées (ou transactions nettoyées) par produit et date | `store_id -> stores.id`, `product_id -> products.id`, `import_id -> imports.id` |
+| 6 | `inventory` | État des stocks disponibles, réservés et date de dernière mise à jour | `store_id -> stores.id`, `product_id -> products.id` |
+| 7 | `forecasts` | Prévisions à J+7, J+14, J+30, modèle retenu et métriques (MAE, RMSE, WAPE) | `store_id -> stores.id`, `product_id -> products.id` |
+| 8 | `purchase_orders` | Commandes en cours et recommandées, quantités et dates de livraison estimées | `store_id -> stores.id`, `product_id -> products.id`, `supplier_id -> suppliers.id` |
+| 9 | `alerts` | Alertes automatiques (rupture imminente, surstock) avec niveau d'urgence et explication | `store_id -> stores.id`, `product_id -> products.id` |
+| 10 | `simulations` | Scénarios simulés (variations de demande, retard fournisseur, budget, coût) et résultats | `store_id -> stores.id` |
+| 11 | `optimization_results` | Résultats des exécutions PuLP/HiGHS (stratégie, budget alloué/restant, statut, justifications) | `store_id -> stores.id`, `product_id -> products.id` |
+| 12 | `imports` | Historique et rapport qualité des fichiers CSV/Excel importés | `store_id -> stores.id`, `uploaded_by -> users.id` |
+
+## 3. Contraintes d'intégrité et indexation prévues
+
+### Contraintes d'intégrité (`CHECK` / `UNIQUE`)
+- `users.email` : `UNIQUE NOT NULL`.
+- `(store_id, sku)` sur `products` : `UNIQUE` (un même SKU ne peut pas être dupliqué dans un même magasin).
+- `(store_id, product_id, sale_date)` sur `sales` : `UNIQUE` lors de l'agrégation journalière par produit.
+- `(store_id, product_id)` sur `inventory` : `UNIQUE` (un enregistrement de stock courant par produit et par magasin).
+- Contraintes de positivité : `unit_price >= 0`, `purchase_cost >= 0`, `lead_time_days >= 0`, `quantity_on_hand >= 0`, `safety_stock >= 0`, `budget >= 0`.
+- Règle d'intégrité des prévisions : `horizon_days IN (7, 14, 30)` et `predicted_qty >= 0`.
+
+### Index pertinents
+- Index composites systématiques `(store_id, product_id)` sur `sales`, `inventory`, `forecasts`, `purchase_orders`, `alerts`, `optimization_results`.
+- Index temporels : `(store_id, sale_date)` sur `sales` ; `(store_id, forecast_date, horizon_days)` sur `forecasts` ; `(store_id, expected_delivery_date, status)` sur `purchase_orders`.
+- Index de filtrage opérationnel : `(store_id, severity, is_resolved)` sur `alerts` ; `(store_id, run_id)` sur `optimization_results`.
+
+## 4. Configuration de connexion (`.env`)
+
+Les identifiants restent strictement locaux dans `.env` (exclu par `.gitignore`). Le modèle [.env.example](file:///c:/Users/pc/Documents/StockGuard-AI/.env.example) expose uniquement la structure attendue :
+- `DB_HOST=localhost`
+- `DB_PORT=3306`
+- `DB_USER=stockguard_user`
+- `DB_PASSWORD=` (à renseigner localement par l'utilisateur)
+- `DB_NAME=stockguard_ai`
