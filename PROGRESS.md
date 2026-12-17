@@ -7,7 +7,7 @@
 | Phase 0 | Vérification environnement, Git/GitHub, `.venv` et PuLP 4.3.1 + HiGHS | Terminée |
 | Phase 1 | Architecture, structure des dossiers, configuration socle et documentation technique | Terminée |
 | Phase 2 | Base de données MySQL (`stockguard_ai`) et connexion SQLAlchemy / PyMySQL | Terminée |
-| Phase 3 | Dataset UCI Online Retail II, nettoyage et importation (**F1**) | À faire |
+| Phase 3 | Dataset UCI Online Retail II, nettoyage et importation (**F1**) | Terminée |
 | Phase 4 | Prévision de la demande ML & évaluation (**F2**) | À faire |
 | Phase 5 | Ruptures, surstock et réapprovisionnement (**F3, F4, F5**) | À faire |
 | Phase 6 | Optimisation budgétaire PuLP / HiGHS (**F6**) | À faire |
@@ -37,3 +37,11 @@
 - Correction de `get_database_config` (`src/utils/config.py`) avec `dotenv_values` afin de ne jamais muter `os.environ` lors du chargement d'un `.env` de test.
 - Configuration locale via utilisateur dédié `stockguard_user` et `.env` (exclu de Git), création des 12 tables (21 FK, 37 `CHECK`, 35 index) et du magasin démo `DEMO-STORE-01`.
 - Validation complète par 13 tests `pytest` (Phases 1 et 2 : connexion réelle, schéma, CRUD, isolation multi-magasins, réexécution idempotente).
+
+### Phase 3 — Dataset UCI Online Retail II & Importation intelligente F1 (2026-12-17)
+- Script reproductible de téléchargement ([scripts/download_uci_dataset.py](file:///c:/Users/pc/Documents/StockGuard-AI/scripts/download_uci_dataset.py)) vers `data/raw/` (exclu de Git).
+- Pipeline EDA, nettoyage et agrégation ([src/preprocessing/uci_pipeline.py](file:///c:/Users/pc/Documents/StockGuard-AI/src/preprocessing/uci_pipeline.py), [scripts/prepare_uci_data.py](file:///c:/Users/pc/Documents/StockGuard-AI/scripts/prepare_uci_data.py)) : 1 067 371 lignes brutes → 1 003 342 ventes valides (4 726 produits, 529 862 lignes produit-jour), distinction jours ouverts sans vente (604 jours) vs jours fermés (135 jours).
+- Sous-ensemble démonstration de 35 produits (19 630 lignes de ventes réelles) + paramètres simulés (`is_demo_generated=True`) générés de façon reproductible et chargés dans `DEMO-STORE-01`.
+- Importateur intelligent F1 ([src/preprocessing/importer.py](file:///c:/Users/pc/Documents/StockGuard-AI/src/preprocessing/importer.py), [src/preprocessing/templates.py](file:///c:/Users/pc/Documents/StockGuard-AI/src/preprocessing/templates.py)) : 5 modèles CSV vides dans `data/templates/`, lecture CSV/Excel, validation, détection d'erreurs/doublons, upsert transactionnel isolé par `store_id`.
+- Page Streamlit fonctionnelle [pages/01_Importation_des_donnees.py](file:///c:/Users/pc/Documents/StockGuard-AI/pages/01_Importation_des_donnees.py).
+- Validation complète par 19 tests `pytest` (Phases 1, 2 et 3).
