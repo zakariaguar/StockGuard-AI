@@ -8,7 +8,7 @@ ENV/
 # === Variables d'environnement, secrets et mots de passe ===
 .env
 .env.*
-!.env.example
+!**/.env.example
 .streamlit/secrets.toml
 secrets.toml
 *password*
@@ -58,8 +58,16 @@ htmlcov/
 Thumbs.db
 
 # === Données confidentielles et bases de données ===
-data/
+data/*
+!data/templates/
+data/templates/*
+
+# Fichiers de données confidentielles (modèles CSV vides autorisés)
 *.csv
+!*template*.csv
+!*modele*.csv
+!templates/**/*.csv
+!data/templates/*.csv
 *.tsv
 *.xlsx
 *.xls
@@ -68,7 +76,21 @@ data/
 *.db
 *.sqlite
 *.sqlite3
+
+# Scripts SQL : autoriser les scripts de création des tables, exclure les dumps et sauvegardes
 *.sql
+!sql/**/*.sql
+!database/**/*.sql
+!db/**/*.sql
+!*schema*.sql
+!*create*.sql
+!*tables*.sql
+!*init*.sql
+*dump*.sql
+*backup*.sql
+*export*.sql
+*confidential*.sql
+*secret*.sql
 *.dump
 *.bak
 
