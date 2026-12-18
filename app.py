@@ -16,13 +16,13 @@ def main() -> None:
 
     st.sidebar.title(translate("app.title"))
     st.sidebar.caption(translate("app.sidebar_nav"))
-    st.sidebar.info("Mode démonstration — Magasin DEMO-STORE-01 (Phase 3 : F1 active)")
+    st.sidebar.info("Mode démonstration — Magasin DEMO-STORE-01 (Phase 4 : F1 & F2 actives)")
 
     st.title(translate("app.title"))
     st.subheader(translate("app.subtitle"))
     st.success(
-        "La base MySQL `stockguard_ai` et la fonctionnalité **F1 — Importation des données** sont actives. "
-        "Utilisez le menu latéral pour ouvrir **Importation des données**."
+        "La base MySQL `stockguard_ai` et les fonctionnalités **F1 — Importation des données** et "
+        "**F2 — Prévision de la demande (ML & baselines)** sont actives. Utilisez le menu latéral pour naviguer."
     )
     st.info(
         "Transparence des données : les ventes historiques du jeu de démonstration proviennent du dataset public "

@@ -8,7 +8,7 @@
 | Phase 1 | Architecture, structure des dossiers, configuration socle et documentation technique | Terminée |
 | Phase 2 | Base de données MySQL (`stockguard_ai`) et connexion SQLAlchemy / PyMySQL | Terminée |
 | Phase 3 | Dataset UCI Online Retail II, nettoyage et importation (**F1**) | Terminée |
-| Phase 4 | Prévision de la demande ML & évaluation (**F2**) | À faire |
+| Phase 4 | Prévision de la demande ML & évaluation (**F2**) | Terminée |
 | Phase 5 | Ruptures, surstock et réapprovisionnement (**F3, F4, F5**) | À faire |
 | Phase 6 | Optimisation budgétaire PuLP / HiGHS (**F6**) | À faire |
 | Phase 7 | Simulateur de scénarios (**F7**) | À faire |
@@ -45,3 +45,12 @@
 - Importateur intelligent F1 ([src/preprocessing/importer.py](file:///c:/Users/pc/Documents/StockGuard-AI/src/preprocessing/importer.py), [src/preprocessing/templates.py](file:///c:/Users/pc/Documents/StockGuard-AI/src/preprocessing/templates.py)) : 5 modèles CSV vides dans `data/templates/`, lecture CSV/Excel, validation, détection d'erreurs/doublons, upsert transactionnel isolé par `store_id`.
 - Page Streamlit fonctionnelle [pages/01_Importation_des_donnees.py](file:///c:/Users/pc/Documents/StockGuard-AI/pages/01_Importation_des_donnees.py).
 - Validation complète par 19 tests `pytest` (Phases 1, 2 et 3).
+- **Tests manuels F1 validés dans Streamlit (2026-12-18)** : téléchargement des modèles CSV, chargement du jeu démo UCI, validation et réimportation des produits (`Import #22 enregistré : 0 insertion(s), 3 mise(s) à jour, 0 ligne(s) rejetée(s)`). Vérification MySQL effectuée : aucun doublon sur `TEST-P001`, `TEST-P002`, `TEST-P003`, suppression propre de ces 3 produits fictifs et intégrité confirmée des 35 produits UCI (`19 630` lignes de ventes, `3` fournisseurs, `35` stocks, `7` commandes).
+
+### Phase 4 — Machine Learning & Évaluation F2 (2026-12-18)
+- Métriques d'évaluation ([src/evaluation/metrics.py](file:///c:/Users/pc/Documents/StockGuard-AI/src/evaluation/metrics.py)) : `MAE`, `RMSE` et `WAPE` (retourne `None` lorsque la demande réelle cumulée est nulle).
+- Ingénierie de variables causales sans fuite ([src/forecasting/features.py](file:///c:/Users/pc/Documents/StockGuard-AI/src/forecasting/features.py)) : variables calendaires/cycliques (`day_of_week`, `month`, `sin`/`cos`), retards (`lag_1`..`lag_28`), moyennes mobiles décalées (`rolling_mean_7/14/28`, `rolling_std_7`), tendance et détection des jours de fermeture récurrents (ex. samedis dans UCI).
+- Modèles et sélection chronologique ([src/forecasting/models.py](file:///c:/Users/pc/Documents/StockGuard-AI/src/forecasting/models.py), [src/forecasting/service.py](file:///c:/Users/pc/Documents/StockGuard-AI/src/forecasting/service.py)) : comparaison récursive de `RandomForestRegressor` vs moyenne mobile (7 j) et naïve saisonnière sur fenêtre chronologique hors-échantillon ; sélection honnête par plus faible `RMSE`/`MAE`.
+- Résultats réels mesurés sur les 35 produits démo UCI (fenêtre test 30 j) : **19 produits** retenus avec `random_forest`, **15** avec `moving_average` et **1** avec `seasonal_naive`.
+- Page Streamlit [pages/02_Prevision_de_la_demande.py](file:///c:/Users/pc/Documents/StockGuard-AI/pages/02_Prevision_de_la_demande.py) avec graphiques Plotly interactifs (historique, test, prévisions 7/14/30 j) et sauvegarde dans MySQL (`forecasts`).
+- Validation complète par 24 tests `pytest` (Phases 1 à 4).

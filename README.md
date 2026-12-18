@@ -14,7 +14,7 @@
 
 - `app.py` et `pages/` : interface utilisateur Streamlit
 - `src/` : logique métier modulaire (`database`, `preprocessing`, `forecasting`, `inventory`, `optimization`, `simulation`, `explainability`, `evaluation`, `utils`)
-- `pages/` : pages Streamlit (`01_Importation_des_donnees.py` pour F1)
+- `pages/` : pages Streamlit (`01_Importation_des_donnees.py` pour F1, `02_Prevision_de_la_demande.py` pour F2)
 - `sql/` : scripts SQL idempotents de création de la base `stockguard_ai`, des 12 tables et du magasin de démonstration
 - `scripts/` : scripts utilitaires (`setup_local_mysql.py`, `init_db.py`, `download_uci_dataset.py`, `prepare_uci_data.py`)
 - `data/` : données locales exclues de Git (`raw/`, `processed/`) et 5 modèles CSV vides (`templates/`)
