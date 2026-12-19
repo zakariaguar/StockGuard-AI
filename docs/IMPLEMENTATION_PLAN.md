@@ -50,3 +50,12 @@ La phase 6 reste à autoriser séparément.
 - [x] Expérience à quatre budgets sur 35 références. Voir [OPTIMIZATION_MODEL.md](OPTIMIZATION_MODEL.md).
 
 Le simulateur F7 reste en attente d’autorisation.
+
+## Validation F7
+
+- [x] Six types de scénario sur état immuable, périmètres et fenêtres de demande.
+- [x] Rejeu du plan initial, contrôle de faisabilité et réoptimisation avec les moteurs existants.
+- [x] Sensibilités, recommandations, export et historique isolé.
+- [x] Sept expériences et vingt niveaux de sensibilité sur les 35 produits de démo.
+
+La comparaison de politiques F9 et l’explicabilité avancée F8 restent en attente.

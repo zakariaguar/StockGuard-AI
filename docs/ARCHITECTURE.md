@@ -109,3 +109,9 @@ Le seuil WAPE de vigilance est réglable, à 50 % par défaut. L’absence de sc
 ## 8. Plan d’achat global F6
 
 Dans `src/optimization/`, `preparation.py` fixe les entrées à partir de F3–F5 et du catalogue du magasin. `model.py` calcule les plafonds éligibles et assemble `constraints.py` et `objectives.py`. `solver.py` arbitre en deux passes sous limite commune. `validation.py` rejoue chaque réception avec la projection F3 et vérifie les dépenses en centimes. `metrics.py` compare le plan et la référence sans achat. `service.py` contrôle à nouveau les entrées avant écriture, puis relit les plans par magasin. La page 06 sépare le calcul et la sauvegarde. Voir [formulation et expérience](OPTIMIZATION_MODEL.md).
+
+## 9. Simulation F7
+
+Dans src/simulation, scenario définit les entrées et leurs limites, snapshot capture des objets immuables et transform dérive la nouvelle trajectoire sans modifier la référence. engine appelle F6 pour A et C. comparison réutilise le rejeu F3 et F4 sur les trois plans et contrôle B. sensitivity calcule les variations univariées et recommendations formule les constats mesurés. service est le seul module F7 qui ajoute une ligne en base.
+
+Le paramètre facultatif keep_unorderable de la préparation F6 conserve pour F7 les trajectoires sans fenêtre d’achat. Le comportement F6 par défaut reste inchangé. La durée solve_seconds mesure les appels PuLP et HiGHS. Voir [le protocole](SIMULATION_MODEL.md).

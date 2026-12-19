@@ -11,7 +11,7 @@
 | Phase 4 | Prévision de la demande ML & évaluation (**F2**) | Terminée |
 | Phase 5 | Ruptures, surstock et réapprovisionnement (**F3, F4, F5**) | Terminée |
 | Phase 6 | Optimisation budgétaire PuLP / HiGHS (**F6**) | Terminée |
-| Phase 7 | Simulateur de scénarios (**F7**) | À faire |
+| Phase 7 | Simulateur de scénarios (**F7**) | Terminée |
 | Phase 8 | Explication des décisions et comparaison des stratégies (**F8, F9**) | À faire |
 | Phase 9 | Interface Streamlit complète (10 pages) et intégration | À faire |
 | Phase 10 | Authentification Argon2, sessions et isolation multi-magasins | À faire |
@@ -95,3 +95,9 @@ F6 utilise PuLP 4.3.1 et HiGHS 1.16.1. Les quatre objectifs sont la marge, le vo
 La [note scientifique](docs/OPTIMIZATION_MODEL.md) détaille l’évaluation. Sur 35 produits à 30 jours, F5 brut 7 260,73 et éligible 6 718,37 après minima par fournisseur et date. Les 16 calculs ont abouti à deux passes optimales. À budget complet, 7 639 unités, dépense 6 591,51, marge estimée 33 097,15 et demande non satisfaite 9 002,93. Les montants sont simulés et le WAPE global élevé limite leur portée.
 
 87 tests réussis en 107,32 secondes, dont les 60 précédents. Parcours Streamlit contrôlé par AppTest avec sauvegarde et relecture de 35 lignes dans la base dédiée. Empreintes des 12 tables principales inchangées. Phase 7 en attente.
+
+### Phase 7 — 19 décembre 2026
+
+Simulateur F7 à six types de scénario, trois situations et quatre stratégies F6. L’état initial est immuable. Les essais sur les 35 produits de stockguard_ai_test ont utilisé la série F2H-5BC9AA4F8F à 30 jours, un budget de 3 500 et les poids 40/35/25. Les sept expériences et vingt niveaux de sensibilité sont documentés dans [SIMULATION_MODEL.md](docs/SIMULATION_MODEL.md). Durée totale observée 16,056 s. B dépasse le budget dans E4, E5 et E6. En crise combinée C utilise 2 799,93 sur 2 800 et sert 69,59 % de la demande projetée. Ces résultats restent conditionnels au WAPE élevé de F2.
+
+121 tests réussis dont 34 nouveaux. Le parcours Streamlit de crise combinée avec sensibilité au budget a permis de sauvegarder puis de relire les 35 lignes de détail par situation et de réinitialiser les paramètres. Empreintes des onze tables de test hors simulations inchangées lors de ce parcours et des expériences F7. Intégrité des douze tables principales vérifiée. Phase 8 en attente.

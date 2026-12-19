@@ -82,3 +82,14 @@ La [note de modélisation](docs/OPTIMIZATION_MODEL.md) explique la formulation e
 ```
 
 Les tests d’intégration nécessitent l’option explicite --mysql et restent cloisonnés sur stockguard_ai_test.
+
+## F7 — Simuler une variation d’activité
+
+La page **Simulation des scénarios** lit les prévisions F2H existantes sans réentraîner le modèle. Utiliser le terminal dédié à la base de test décrit plus haut pour consulter la démo déjà préparée. Sélectionner 30 jours, un budget de 3 500 et la stratégie D. Choisir « Crise combinée », vérifier la portée et les deux options de retard, puis lancer. La référence A est optimisée. B rejoue les décisions de A et signale les plans hors contraintes. C recalcule les achats. Les sensibilités facultatives isolent chaque facteur en remettant les autres variations à zéro.
+
+Exporter le détail en CSV ou enregistrer une simulation pour la consulter dans l’historique. Seule la table simulations reçoit un ajout lors de cette sauvegarde. La [note scientifique F7](docs/SIMULATION_MODEL.md) détaille les conventions et les résultats.
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.evaluate_phase7
+.\.venv\Scripts\python.exe -m pytest tests/test_phase7.py --mysql -v
+```

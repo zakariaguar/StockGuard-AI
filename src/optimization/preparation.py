@@ -109,7 +109,7 @@ class Item:
             raise ValueError("Projection incohérente ou capacité déjà dépassée sans achat.")
 
 
-def prepare(session, store_id, horizon):
+def prepare(session, store_id, horizon, *, keep_unorderable=False):
     rows, paths = analyze(session, store_id, horizon)
 
     def index(cls, key):
@@ -121,7 +121,8 @@ def prepare(session, store_id, horizon):
     items, excluded = [], {}
     for r in rows:
         p = products[r["product_id"]]
-        if r.get("order_qty") is None:
+        # F7 conserve les trajectoires sans fenêtre de commande pour mesurer les pertes.
+        if r.get("order_qty") is None and not (keep_unorderable and r["run"]):
             excluded[p.sku] = r["reason"]
             continue
         inv = inventory[p.id]
@@ -131,7 +132,7 @@ def prepare(session, store_id, horizon):
             continue
         try:
             item = Item(store_id, p.id, p.sku, r["origin"], tuple(paths[p.sku]), r["available"],
-                        cents(p.purchase_cost), cents(p.unit_price), p.priority_level, r["order_qty"],
+                        cents(p.purchase_cost), cents(p.unit_price), p.priority_level, r["order_qty"] if r["order_qty"] is not None else 0,
                         r["order_date"], r["lead"], p.supplier_id,
                         cents(sup.min_order_amount) if sup else 0, p.min_order_qty, p.max_order_qty,
                         inv.storage_capacity, inv.quantity_reserved, p.safety_stock,

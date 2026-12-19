@@ -60,3 +60,9 @@ Le bouton d’enregistrement ajoute à alerts les types stockout, overstock, rep
 Chaque sauvegarde insère une ligne par produit analysé dans optimization_results, avec un identifiant F6 unique par exécution. recommended_qty est la quantité retenue après optimisation. expected_margin est la marge totale prévue du produit sur les ventes satisfaites. unmet_demand_qty est la demande perdue sur l’horizon. Les colonnes monétaires sont arrondies à la précision du schéma. Le JSON de explanation conserve le détail avant et après, le besoin F5, les paramètres, l’origine, la série F2H, la fiabilité, les exclusions, le statut et le temps. Le résumé global répété est à lire une seule fois par exécution. La table ne contient pas de copie des séries journalières.
 
 La transaction vérifie l’instantané et le magasin, puis ajoute le plan sans modifier les anciennes lignes ni purchase_orders. Les requêtes de consultation filtrent le magasin et le préfixe F6. Aucun champ de conditionnement n’existe dans le catalogue actuel. Le pas est donc une unité.
+
+## Phase 7 — simulations sans migration
+
+La clé primaire id identifie la simulation et created_at sa création. Les colonnes numériques conservent la variation globale demandée et l’horizon. baseline_metrics_json contient l’état de départ sérialisé, les produits, les engagements actifs, les dates et prévisions et la situation A. simulated_metrics_json conserve la version, le type, les filtres, les paramètres F6, les résultats B et C, les écarts, avertissements, recommandations, sensibilités éventuelles et temps. Les quantités décimales de l’instantané sont conservées comme chaînes exactes.
+
+Les écritures sont des insertions explicites, sans mise à jour des archives ni appel à la sauvegarde F6. Les lectures sont filtrées par store_id et la sauvegarde contrôle l’appartenance des produits. Les données de démonstration restent distinctes de la base principale.

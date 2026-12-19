@@ -18,10 +18,12 @@ class Solution:
     note: str
     limits: dict
     blocked: set
+    solve_seconds: float = 0.0
 
 
 def optimize(items, budget, options=Options(), timeout=30):
     start = perf_counter()
+    solve_seconds = 0.0
     if type(budget) is not int or not 0 <= budget < 10**14 or not isfinite(timeout) or timeout <= 0:
         raise ValueError("Budget en centimes ou temps limite invalide.")
     limits, blocked = eligibility(items)
@@ -29,7 +31,7 @@ def optimize(items, budget, options=Options(), timeout=30):
     def finish(status, plan, note):
         if plan is not None:
             validate(items, plan, budget)
-        return Solution(status, plan, perf_counter()-start, note, limits, blocked)
+        return Solution(status, plan, perf_counter()-start, note, limits, blocked, solve_seconds)
 
     zero = {i.pid: 0 for i in items}
     if not any(limits.values()):
@@ -46,7 +48,12 @@ def optimize(items, budget, options=Options(), timeout=30):
         remaining = timeout - (perf_counter()-start)
         if remaining <= 0:
             return "TimeLimit", None
-        stats = model.solve(pl.HiGHS(msg=False, timeLimit=remaining, gapRel=0, gapAbs=0))
+        nonlocal solve_seconds
+        tick = perf_counter()
+        try:
+            stats = model.solve(pl.HiGHS(msg=False, timeLimit=remaining, gapRel=0, gapAbs=0))
+        finally:
+            solve_seconds += perf_counter() - tick
         state = stats.status.name
         if not stats.has_solution or state in ("Infeasible", "Unbounded", "NumericalError"):
             return state, None
