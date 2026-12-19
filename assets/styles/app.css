@@ -1,0 +1,54 @@
+body,button,input,select,.sg {font-family:Inter,"Segoe UI",Arial,sans-serif}
+.stMainBlockContainer {padding:3.8rem 3.2% 4rem;max-width:1680px}
+.stSidebar .stSidebarContent {padding-bottom:1rem}
+.stSidebar .stVerticalBlock {gap:.22rem}
+.stSidebar .stPageLink a {padding:.43rem .72rem;border-radius:8px}
+.stSidebar .stPageLink a[aria-current="page"] {background:#134448;color:#7ff6df}
+.sg-group {font-size:10px;font-weight:700;color:#a5b5cc;letter-spacing:1.35px;margin:14px 0 3px 10px}
+.sg-brand {margin:0 8px 15px;color:#a5b5cc;font-size:12px}
+.sg-brand svg {display:block;margin-bottom:6px}
+.sg-title {font-size:clamp(24px,2.3vw,34px);font-weight:720;letter-spacing:-.9px;color:#0f172a;line-height:1.23;margin:3px 0 6px}
+.sg-meta {display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:#52647b;font-size:13px}
+.sg-tag {display:inline-flex;align-items:center;gap:7px;color:#08645b;background:#d9f7ef;font-size:12px;border-radius:20px;padding:4px 11px;font-weight:650}
+.sg-tag:before {content:"";border-radius:100%;width:7px;height:7px;background:#0d9488}
+.sg-top {display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+.sg-section {font-size:17px;font-weight:660;letter-spacing:-.3px;color:#122239;margin:0}
+.sg-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(195px,100%),1fr));gap:14px}
+.sg-stat,.stMetric,.st-key-sgPanel {background:white;border:1px solid #dfe7ef;border-radius:14px;padding:17px 18px;box-shadow:0 2px 4px #0f172a05}
+.sg-stat {display:flex;align-items:center;gap:14px}
+.sg-stat span {display:block;font-weight:500;font-size:13px;color:#516174;line-height:1.3}
+.sg-stat b {display:block;font-weight:700;font-size:clamp(20px,1.85vw,29px);color:#0f172a;letter-spacing:-.7px;line-height:1.38}
+.sg-icon {display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:12px}
+.sg-item {display:flex;gap:10px;justify-content:space-between;align-items:center;border-bottom:1px solid #e9eff5;padding:11px 0;font-size:14px}
+.sg-item small {color:#536478;font-size:12px}
+.sg-badge {font-size:12px;border-radius:7px;padding:4px 8px;font-weight:650;white-space:nowrap}
+.sg-info {border:1px solid #cce8e6;border-left:4px solid #0d9488;border-radius:9px;padding:12px 15px;background:#f0fdfa;color:#155e59;font-size:14px}
+.st-key-sgHead {padding-bottom:.35rem;border-bottom:1px solid #e2e8f0}
+.st-key-sgFilters,.st-key-sgForm {background:#fff;border:1px solid #dfe7ef;padding:18px;border-radius:14px}
+.stButton button,.stDownloadButton button {font-weight:600;min-height:40px}
+.stMetric {padding:12px}
+.stMetric label {color:#52647b}
+.stExpander {background:white;border-radius:10px}
+@media(max-width:1050px){.sg-grid {grid-template-columns:repeat(2,minmax(0,1fr))}.sg-stat {padding:12px;gap:8px}.sg-icon {width:34px;height:34px}}
+@media(max-width:580px){.sg-grid {grid-template-columns:1fr}.stMainBlockContainer {padding:4rem 1rem}.sg-title {font-size:25px}}
+
+.sg-title,.sg-section {padding:0 !important}
+.sg-brand {margin:-35px 5px 9px}
+.sg-group {margin-top:9px}
+.stSidebar .stPageLink a {padding-block:.28rem}
+.st-key-sgHead {gap:.4rem}
+.st-key-sgSales,.st-key-sgRisk,.st-key-sgTop,.st-key-sgValue {background:#fff;border-radius:14px}
+@media(max-height:810px){.stSidebar .stVerticalBlock{gap:.1rem}.sg-group{margin-top:7px}.sg-brand{margin-bottom:2px}}
+
+@media(min-width:1210px){.sg-grid:has(> :nth-child(5)){grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(max-width:1209px){.sg-grid:has(> :nth-child(5)){grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:950px){.sg-grid:has(> :nth-child(5)){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:580px){.sg-grid:has(> :nth-child(5)){grid-template-columns:1fr}}
+.sg-stat b {overflow-wrap:anywhere}
+.sg-stat {min-width:0}
+.stMetric [data-testid="stMetricValue"] {font-size:clamp(20px,1.8vw,30px);font-weight:600}
+.st-key-sgFilters .stExpander {background:#f8fafc}
+
+.st-key-sim_preset button {border-radius:12px;min-height:58px;padding:12px;box-shadow:0 2px 4px #0f172a08}
+.st-key-sim_preset button[aria-pressed=true] {box-shadow:inset 0 -3px #0d9488}
+.st-key-sim_preset button:focus-visible {outline:3px solid #2563eb;outline-offset:2px}

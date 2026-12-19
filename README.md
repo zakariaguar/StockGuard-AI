@@ -2,6 +2,14 @@
 
 **StockGuard AI** est une application d'aide à la décision pour la gestion des stocks des commerçants et PME, combinant prévision de la demande par Machine Learning, anticipation des risques (ruptures et surstock), simulation de scénarios et optimisation mathématique des achats sous contrainte budgétaire.
 
+![Tableau de bord StockGuard AI](docs/screenshots/00-dashboard.png)
+
+## Interface bilingue
+
+Les douze pages couvrent les neuf fonctions métier, le tableau de bord, les alertes et les préférences. Le magasin par défaut est la démonstration. La prévisualisation de vos fichiers y est possible, l’enregistrement de données personnelles est réservé à un magasin distinct. Cette version doit rester locale jusqu’à la mise en place du contrôle des accès.
+
+[Guide commerçant](docs/USER_GUIDE.md) · [Lancement, architecture UI et captures](docs/UI_UX_DESIGN.md) · [English dashboard](docs/screenshots/dashboard-en.png)
+
 ## Architecture et pile technique
 
 - **Interface** : Streamlit & Plotly
@@ -13,7 +21,7 @@
 ## Structure du projet
 
 - `app.py` et `pages/` : interface utilisateur Streamlit
-- `src/` : logique métier modulaire (`database`, `preprocessing`, `forecasting`, `inventory`, `optimization`, `simulation`, `explainability`, `evaluation`, `utils`)
+- `src/` : logique métier modulaire (`ui`, `database`, `preprocessing`, `forecasting`, `inventory`, `optimization`, `simulation`, `explainability`, `evaluation`, `utils`)
 - `pages/` : pages Streamlit (`01_Importation_des_donnees.py` pour F1, `02_Prevision_de_la_demande.py` pour F2)
 - `sql/` : scripts SQL idempotents de création de la base `stockguard_ai`, des 12 tables et du magasin de démonstration
 - `scripts/` : scripts utilitaires (`setup_local_mysql.py`, `init_db.py`, `download_uci_dataset.py`, `prepare_uci_data.py`)
@@ -34,7 +42,7 @@
 5. Lancer les tests locaux :
    `.\.venv\Scripts\python.exe -m pytest -v`
 6. Lancer l'application Streamlit :
-   `.\.venv\Scripts\python.exe -m streamlit run app.py`
+   `.\.venv\Scripts\python.exe -m streamlit run app.py --server.address 127.0.0.1`
 
 ## Suivi
 
@@ -46,7 +54,7 @@ Depuis la racine du dépôt, lancer `.\.venv\Scripts\python.exe -m scripts.evalu
 
 F1 accepte CSV et XLSX. Convertir les anciens fichiers XLS avant import.
 
-Les tests locaux utilisent notamment Streamlit AppTest avec SQLite en mémoire. Les tests MySQL sont désactivés par défaut. Pour les activer, préparer **stockguard_ai_test** vide et dédiée avec les permissions locales nécessaires, puis lancer `.\.venv\Scripts\python.exe -m pytest --mysql -v`. Utiliser `-m mysql --mysql` pour les seuls tests d’intégration. Ces tests créent des tables, chargent la démo et manipulent des enregistrements uniquement dans la base de test. Ne pas y importer de données privées. Ne pas exécuter les scripts SQL manuellement pour préparer cette base, ils ciblent le magasin principal.
+Les tests locaux utilisent notamment Streamlit AppTest avec SQLite en mémoire. Les tests MySQL sont désactivés par défaut. Pour les activer, préparer une base **stockguard_ai_test** dédiée avec les permissions locales nécessaires, puis lancer `.\.venv\Scripts\python.exe -m pytest --mysql -v`. Utiliser `-m mysql --mysql` pour les seuls tests d’intégration. Ces tests créent des tables, chargent la démo et manipulent des enregistrements uniquement dans la base de test. Pour les tests de phase 9, préparer la démo F1 puis générer les prévisions F2 sur tout le catalogue dans cette base avant la suite complète. Ne pas y importer de données privées. Ne pas exécuter les scripts SQL manuellement pour préparer cette base, ils ciblent le magasin principal.
 
 ## Suivre les stocks et préparer une commande (F3 à F5)
 
@@ -64,7 +72,7 @@ Pour consulter la même démo dans Streamlit, ouvrir un terminal PowerShell déd
 
 ```powershell
 $env:DB_NAME = 'stockguard_ai_test'
-.\.venv\Scripts\python.exe -m streamlit run app.py
+.\.venv\Scripts\python.exe -m streamlit run app.py --server.address 127.0.0.1
 ```
 
 Fermer ce terminal après usage. Sur une nouvelle base de test, exécuter d’abord les tests MySQL avec les Parquet locaux, puis générer les prévisions F2 sur cette base. Les règles de calcul et les seuils figurent dans [l’architecture](docs/ARCHITECTURE.md).
@@ -102,7 +110,7 @@ Dans un terminal PowerShell dédié, utiliser la démo F2H préparée sur la bas
 $env:DB_NAME = "stockguard_ai_test"
 .\.venv\Scripts\python.exe -B -m pytest --mysql -q
 .\.venv\Scripts\python.exe -B -m scripts.evaluate_phase8
-.\.venv\Scripts\python.exe -B -m streamlit run app.py
+.\.venv\Scripts\python.exe -B -m streamlit run app.py --server.address 127.0.0.1
 ```
 
 Sur la page 08, choisir 20724, 30 jours, D, 3 500 et l’expérience Budget +10 %. Passer au niveau technique pour lire les preuves. Sur la page 09, comparer les trois politiques et H, puis choisir Backtesting et deux fenêtres. Prévoir plusieurs minutes pour le réentraînement. Les exports CSV et JSON restent locaux. Aucune commande passée.

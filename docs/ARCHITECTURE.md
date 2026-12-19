@@ -121,3 +121,9 @@ Le paramètre facultatif keep_unorderable de la préparation F6 conserve pour F7
 Dans src/explainability, service relie les clés magasin, produit, date et exécution F2H aux résultats de forecast, stock, recommendation et optimization. Le modèle final F2 expose ses importances en mémoire. counterfactual appelle la transformation F7 ou la contrainte optionnelle d’inclusion de F6. Voir [F8](EXPLAINABILITY_MODEL.md).
 
 Dans src/evaluation, backtesting sépare le passé du rejeu. policies construit les références et les paniers. comparison orchestre les décisions. simulator réemploie les indicateurs F7 et complète les compteurs de rupture. ui partage les contrôles des deux pages. Les seuls résultats conservés sont ceux de la session et les exports. Aucun changement du schéma. Voir [F9](STRATEGY_COMPARISON.md).
+
+## 11. Présentation bilingue
+
+La navigation officielle est déclarée dans app.py via src/ui/navigation.py. Les entrées de pages délèguent les vues à src/ui. Les contrôles, cartes, exports et graphiques y sont partagés. L’ancien point d’entrée de src/inventory/dashboard.py délègue aussi à cette couche. Les règles de calcul restent dans les modules métier.
+
+Le contexte actif est résolu une fois par affichage. Les lectures sont filtrées par magasin. La fabrique SQLAlchemy est mutualisée et les résultats sont limités à la session. Les imports et prévisions invalident les indicateurs mémorisés. Le choix du magasin de développement est local, sans authentification. Les règles de présentation, la portée des paramètres et les captures figurent dans [UI_UX_DESIGN.md](UI_UX_DESIGN.md).

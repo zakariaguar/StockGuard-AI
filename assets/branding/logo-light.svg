@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="48" viewBox="0 0 220 48" role="img" aria-label="StockGuard AI">
+<path d="M24 3 43 10V22Q42 36 24 45 6 36 5 22V10Z" fill="#0f172a" stroke="#2dd4bf" stroke-width="3" stroke-linejoin="round"/>
+<path d="M14 29v-5m9 9V21m9 7V17" stroke="#5eead4" stroke-width="4" stroke-linecap="round"/>
+<path d="m12 19 9-6 6 2 8-5" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+<text x="54" y="32" fill="#0f172a" font-family="Segoe UI,Arial,sans-serif" font-size="24" font-weight="700" letter-spacing="-.7">StockGuard<tspan fill="#0d9488"> AI</tspan></text>
+</svg>

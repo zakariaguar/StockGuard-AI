@@ -13,7 +13,7 @@
 | Phase 6 | Optimisation budgétaire PuLP / HiGHS (**F6**) | Terminée |
 | Phase 7 | Simulateur de scénarios (**F7**) | Terminée |
 | Phase 8 | Explication des décisions et comparaison des stratégies (**F8, F9**) | Terminée |
-| Phase 9 | Interface Streamlit complète (10 pages) et intégration | À faire |
+| Phase 9 | Interface Streamlit bilingue (12 pages) et intégration | Terminée |
 | Phase 10 | Authentification Argon2, sessions et isolation multi-magasins | À faire |
 | Phase 11 | Documentation finale, démonstration et préparation hackathon | À faire |
 
@@ -107,3 +107,11 @@ Simulateur F7 à six types de scénario, trois situations et quatre stratégies 
 F8 et F9 livrées avec les pages 08 et 09, exports, [méthodes F8](docs/EXPLAINABILITY_MODEL.md) et [expériences F9](docs/STRATEGY_COMPARISON.md). 40 plans réalisables sur 35 produits, dont dix résolutions P3 optimales. Service projeté normal à 3 500 de 82,63 % pour P3 contre 81,74 % pour P2. Sur les deux fenêtres historiques P3 reste en dessous puis à égalité avec P2.
 
 153 tests réussis en 134,95 s, dont 32 nouveaux. Parcours F1 à F9 sans UCI dans une transaction de test annulée, références récente et sans historique incluses. Pages vérifiées avec AppTest. Aucun changement de schéma. Phase 9 en attente d’autorisation.
+
+### Phase 9 — 19 décembre 2026
+
+Interface FR/EN réunissant le tableau de bord, les neuf fonctionnalités, le centre d’alertes et les paramètres. Les composants et le catalogue sont dans src/ui. Aucun changement d’algorithme ou de schéma. Le magasin local est distinct de la démo UCI, qui autorise uniquement la prévisualisation des imports personnels. Les deux parcours d’écriture F1 et F2 libèrent la transaction de lecture avant d’appeler leur service.
+
+173 tests réussis en 160,12 s dont 20 nouveaux. Chrome a affiché les douze pages sur la base dédiée. Contrôles de largeur à 1366, 1920 et 900 pixels. Le parcours de crise combinée reproduit le service de 69,59 % et la dépense de 2 799,93 pour le plan adapté. La comparaison normale à 3 500 affiche 80,17 %, 81,74 %, 82,63 % et 81,74 % pour P1, P2, P3 et H. Les limites du backtesting et le WAPE UCI de 85,01 % restent applicables.
+
+[Guide commerçant](docs/USER_GUIDE.md) · [Choix d’interface et 15 captures](docs/UI_UX_DESIGN.md). Phase 10 en attente d’autorisation.

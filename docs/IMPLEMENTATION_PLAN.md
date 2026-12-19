@@ -12,7 +12,7 @@
 | **Phase 6** | Optimisation budgétaire (**F6**) | Modèle MILP PuLP 4.3.1 + HiGHS, 4 stratégies dont équilibrée normalisée | Tests intégralité, budget nul, problèmes irréalisables |
 | **Phase 7** | Simulateur de scénarios (**F7**) | Moteur what-if (demande, délai, budget, coûts combinés) avec recalcul complet | Tests comparatifs scénario initial vs simulé |
 | **Phase 8** | Explication & Comparaison (**F8, F9**) | Explications déterministes (sélectionnés & non sélectionnés) + benchmark 3 stratégies | Tests cohérence explications & métriques hors-échantillon |
-| **Phase 9** | Interface complète Streamlit | 10 pages connectées, graphiques Plotly, badge mode démo, multilingue `fr` (+ socle `en`) | Parcours bout-en-bout fonctionnel sans erreur |
+| **Phase 9** | Interface complète Streamlit | 12 pages connectées, graphiques Plotly, distinction démo et magasin, interface FR/EN | Parcours bout-en-bout fonctionnel sans erreur |
 | **Phase 10** | Authentification & Sécurité | Inscription/connexion, Argon2, sessions, isolation stricte par `store_id` | Tests sécurité, autorisations & isolation |
 | **Phase 11** | Documentation finale & Hackathon | Guide utilisateur, jeu de démo reproductible, support présentation | Suite de tests complète verte, dépôt finalisé |
 
@@ -65,4 +65,11 @@ Le simulateur F7 reste en attente d’autorisation.
 - [x] Backtesting chronologique sur deux fenêtres, résultats et limites publiés.
 - [x] Parcours indépendant d’UCI et contrôles Streamlit, 153 tests réussis.
 
-La phase 9 reste à autoriser séparément.
+## Validation de la phase 9
+
+- [x] Tableau de bord, F1 à F9, centre d’alertes et paramètres de session.
+- [x] Navigation par groupes, identité vectorielle, traduction française et anglaise.
+- [x] Démonstration isolée, accueil de magasin vide, cache invalidé et erreurs contrôlées.
+- [x] Contrôles AppTest et Chrome sur trois dimensions, [captures](UI_UX_DESIGN.md) et [guide](USER_GUIDE.md).
+
+La phase 10 requiert une autorisation distincte.
