@@ -55,7 +55,7 @@ class ImportCommitResult:
 
 
 def read_tabular_file(source: Path | BinaryIO | bytes, filename: str | None = None) -> tuple[pd.DataFrame, str]:
-    """Lit un fichier CSV ou Excel (`.xlsx`/`.xls`) et retourne `(DataFrame, format)`."""
+    """Lit un fichier CSV ou Excel (`.xlsx`) et retourne `(DataFrame, format)`."""
     if isinstance(source, Path):
         resolved_name = filename or source.name
         raw_bytes = source.read_bytes()
@@ -67,7 +67,7 @@ def read_tabular_file(source: Path | BinaryIO | bytes, filename: str | None = No
         raw_bytes = source.read()
 
     ext = Path(resolved_name).suffix.lower()
-    if ext in (".xlsx", ".xls"):
+    if ext == ".xlsx":
         df = pd.read_excel(BytesIO(raw_bytes), engine="openpyxl")
         return df, ext.lstrip(".")
 

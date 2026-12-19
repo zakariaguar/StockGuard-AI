@@ -71,3 +71,13 @@ L'environnement technique impose deux conventions strictes pour le module `src/o
 - **Séparation temporelle stricte** : aucun mélange aléatoire train/test ; les variables retardées et moyennes mobiles sont calculées uniquement à partir du passé connu.
 - **Approximation de la demande** : les ventes historiques ne capturent pas les ventes perdues lors des ruptures passées ; cette limite est documentée dans l'interface et les rapports.
 - **Transparence des données** : les paramètres absents du dataset UCI Online Retail II (stocks initiaux, coûts d'achat, délais fournisseurs) générés pour le mode démonstration sont explicitement marqués comme simulés (`is_demo` / `source_type`).
+
+## 6. Protocole F2 et persistance
+
+Le service charge les ventes et le catalogue du magasin en filtrant les deux identifiants de magasin. La dernière date de transaction du magasin ancre toutes les projections. Un produit sans historique est signalé sans insertion. Sous sept observations, le repli utilise la moyenne historique. Sinon, si l’apprentissage contient moins de 28 observations exploitables ou la validation est vide, la moyenne mobile prend le relais sans scores.
+
+Le découpage en jours calendaires précède le filtrage des cibles inconnues. Les retards et moyennes historiques utilisent des observations disponibles. La naïve saisonnière utilise un cycle de 7 moins le nombre de jours fermés par semaine, approximation sensible aux dates manquantes. Pour chaque fenêtre, les trois modèles avancent récursivement selon l’horaire prévu. Seules les observations connues servent aux scores. Les données de test ne déterminent ni les variables passées, ni les jours projetés, ni le choix du modèle. Après sélection sur validation, les candidats sont réajustés sur apprentissage et validation pour le test. Le modèle retenu utilise ensuite tout l’historique pour produire une trajectoire commune à 7, 14 et 30 jours.
+
+La MAE et la RMSE sont exprimées en unités. Le WAPE est la somme des erreurs absolues divisée par la somme des valeurs absolues observées. Il est indéfini si le dénominateur est nul. Un score par horizon porte sur les observations des H premiers jours calendaires. Il reste absent si la fenêtre ne couvre pas H jours ou si aucune cible n’y est connue.
+
+Les identifiants F2H distinguent les nouvelles insertions des anciennes. La transaction ajoute 51 lignes par produit prévu. Les colonnes de scores portent sur le test de chaque horizon, avec WAPE en ratio et NULL si indisponible. Les scores globaux et ceux de validation restent en mémoire. Les anciens enregistrements restent intacts. Les modèles RF sont séparés par magasin et exécution. Aucun changement de schéma.

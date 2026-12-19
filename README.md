@@ -31,7 +31,7 @@
    `.\.venv\Scripts\python.exe scripts\init_db.py`
 4. Télécharger et préparer le dataset UCI Online Retail II dans `data/raw/` et `data/processed/` :
    `.\.venv\Scripts\python.exe scripts\prepare_uci_data.py`
-5. Lancer tous les tests :
+5. Lancer les tests locaux :
    `.\.venv\Scripts\python.exe -m pytest -v`
 6. Lancer l'application Streamlit :
    `.\.venv\Scripts\python.exe -m streamlit run app.py`
@@ -39,3 +39,11 @@
 ## Suivi
 
 Voir [PROGRESS.md](PROGRESS.md) pour l'avancement détaillé par phase.
+
+## Vérifier F2 sans écrire dans le magasin
+
+Depuis la racine du dépôt, lancer `.\.venv\Scripts\python.exe -m scripts.evaluate_phase4` pour évaluer en mémoire les 35 références du Parquet démo. Les résultats et limites sont dans [PROGRESS.md](PROGRESS.md). La page F2 sauvegarde les prévisions quand on clique sur un bouton de calcul. Elle permet de consulter les anciennes exécutions par produit et horizon.
+
+F1 accepte CSV et XLSX. Convertir les anciens fichiers XLS avant import.
+
+Les tests locaux utilisent notamment Streamlit AppTest avec SQLite en mémoire. Les sept tests MySQL sont désactivés par défaut. Pour les activer, préparer **stockguard_ai_test** vide et dédiée avec les permissions locales nécessaires, puis lancer `.\.venv\Scripts\python.exe -m pytest --mysql -v`. Utiliser `-m mysql --mysql` pour les seuls tests d’intégration. Ces tests créent des tables, chargent la démo et manipulent des enregistrements uniquement dans la base de test. Ne pas y importer de données privées. Ne pas exécuter les scripts SQL manuellement pour préparer cette base, ils ciblent le magasin principal.

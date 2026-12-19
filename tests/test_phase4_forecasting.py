@@ -7,12 +7,13 @@ import pandas as pd
 import pytest
 from sqlalchemy import func, select
 
-from src.database import Forecast, Store, StoreScopedRepository, create_mysql_engine, create_session_factory, initialize_database, session_scope
+from src.database import Forecast, Store, StoreScopedRepository, create_session_factory, initialize_database, session_scope
 from src.evaluation import compute_mae, compute_rmse, compute_wape, evaluate_forecast_metrics
 from src.forecasting import (
     FEATURE_COLUMNS,
     build_supervised_dataset,
-    chronological_train_test_split,
+    chronological_train_val_test_split,
+    prepare_daily_series,
     recursive_moving_average,
     recursive_random_forest_forecast,
     recursive_seasonal_naive,
@@ -59,15 +60,29 @@ def test_metrics_mae_rmse_wape_and_zero_sum_wape() -> None:
 def test_chronological_split_and_no_data_leakage() -> None:
     """Garantit un split strictement chronologique et aucune fuite de données futures."""
     df_orig, open_dates = _make_synthetic_sales_df(days=110, pattern="trend_seasonal")
-    train_orig, test_orig = chronological_train_test_split(df_orig, eval_days=20)
+    def split(data):
+        windows = chronological_train_val_test_split(prepare_daily_series(data, (5,)), 20, 20)
+        return tuple(w.dropna(subset=["quantity_sold"]) for w in windows)
+
+    train_orig, val_orig, test_orig = split(df_orig)
     df_mutated = df_orig.copy()
     # Modifie fortement uniquement la fenêtre future/test (aucune touche à la fenêtre train)
-    df_mutated.iloc[-len(test_orig):, df_mutated.columns.get_loc("quantity_sold")] = 999999.0
+    df_mutated.loc[df_orig.sale_date > df_orig.sale_date.max() - pd.Timedelta(days=20), "quantity_sold"] = 999999.0
 
-    train_mut, test_mut = chronological_train_test_split(df_mutated, eval_days=20)
+    train_mut, val_mut, test_mut = split(df_mutated)
     assert train_orig["sale_date"].max() < test_orig["sale_date"].min()
-    assert train_orig.equals(train_mut)
+    assert train_orig.equals(train_mut) and val_orig.equals(val_mut)
+    assert train_orig.sale_date.max() < val_orig.sale_date.min() <= val_orig.sale_date.max() < test_orig.sale_date.min()
 
+    first, second = [train_evaluate_and_forecast_product("x", x, (5,), 20, 20)
+                     for x in (df_orig, df_mutated)]
+    assert first.validation_benchmarks == second.validation_benchmarks
+    assert first.selected_model == second.selected_model
+    assert first.selected_model == min(first.validation_benchmarks, key=lambda name: (
+        first.validation_benchmarks[name].rmse, first.validation_benchmarks[name].mae
+    ))
+    for name, score in first.test_benchmarks.items():
+        assert score.predictions == second.test_benchmarks[name].predictions
     # Les features d'entraînement doivent être strictement identiques malgré la mutation future
     sup_orig = build_supervised_dataset(df_orig, min_history_lags=14)
     sup_mut = build_supervised_dataset(df_mutated, min_history_lags=14)
@@ -99,11 +114,11 @@ def test_model_selection_does_not_force_random_forest_when_baseline_wins() -> No
     res = train_evaluate_and_forecast_product(
         sku="CONST-SKU",
         sku_sales_df=df_const,
-        open_store_dates=open_dates,
-        eval_days=20,
+        closed_weekdays=(5,),
+        val_days=20, test_days=20,
     )
-    assert res.benchmarks["moving_average"].mae == 0.0
-    assert res.benchmarks["moving_average"].rmse == 0.0
+    assert res.validation_benchmarks["moving_average"].mae == 0.0
+    assert res.validation_benchmarks["moving_average"].rmse == 0.0
     assert res.selected_model == "moving_average"
 
 
@@ -113,8 +128,8 @@ def test_multi_horizon_7_14_30_and_closed_weekdays(tmp_path) -> None:
     res = train_evaluate_and_forecast_product(
         sku="SEASON-SKU",
         sku_sales_df=df_sales,
-        open_store_dates=open_dates,
-        eval_days=20,
+        closed_weekdays=(5,),
+        val_days=20, test_days=20,
         models_dir=tmp_path,
     )
     assert 5 in res.closed_weekdays  # Samedi détecté fermé
@@ -126,9 +141,10 @@ def test_multi_horizon_7_14_30_and_closed_weekdays(tmp_path) -> None:
         assert (closed_rows["predicted_qty"] == 0.0).all()
 
 
-def test_mysql_forecast_persistence_and_store_isolation(tmp_path) -> None:
+@pytest.mark.mysql
+def test_mysql_forecast_persistence_and_store_isolation(mysql_engine, tmp_path) -> None:
     """Vérifie l'enregistrement F2 dans MySQL (`forecasts`) et l'isolation par `store_id`."""
-    engine = create_mysql_engine()
+    engine = mysql_engine
     initialize_database(engine)
     sf = create_session_factory(engine)
     tag = uuid.uuid4().hex[:6].upper()
@@ -166,7 +182,7 @@ def test_mysql_forecast_persistence_and_store_isolation(tmp_path) -> None:
         commit_import_to_mysql(sf, id_a, val_sales, "fc_sales.csv", "csv")
 
         run_id, results, saved_rows = run_forecast_for_store(
-            session_factory=sf, store_id=id_a, skus=[f"FCSKU-{tag}"], eval_days=14, models_dir=tmp_path
+            session_factory=sf, store_id=id_a, skus=[f"FCSKU-{tag}"], val_days=14, test_days=14, models_dir=tmp_path
         )
         assert len(results) == 1
         assert saved_rows == 7 + 14 + 30  # 51 lignes
@@ -176,6 +192,14 @@ def test_mysql_forecast_persistence_and_store_isolation(tmp_path) -> None:
                 select(func.count(Forecast.id)).where(Forecast.store_id == id_a, Forecast.run_id == run_id)
             ).scalar_one()
             cnt_b = s.execute(select(func.count(Forecast.id)).where(Forecast.store_id == id_b)).scalar_one()
+            saved = s.scalars(select(Forecast).where(Forecast.run_id == run_id)).all()
+            result = results[0]
+            scores = result.test_benchmarks[result.selected_model].by_horizon
+            for row in saved:
+                if row.horizon_days == 30:
+                    assert row.mae is row.rmse is row.wape is None
+                else:
+                    assert float(row.mae) == pytest.approx(scores[row.horizon_days]["mae"], abs=0.000051)
             assert cnt_a == 51
             assert cnt_b == 0
     finally:

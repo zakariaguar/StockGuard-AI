@@ -6,6 +6,20 @@ from typing import Sequence
 import numpy as np
 import pandas as pd
 
+# Hypothèse explicite du mode démonstration UCI Online Retail II :
+# le grossiste UCI n'enregistre quasiment aucune transaction le samedi (index 5).
+DEMO_UCI_CLOSED_WEEKDAYS: tuple[int, ...] = (5,)
+
+WEEKDAY_NAMES_FR: dict[int, str] = {
+    0: "Lundi",
+    1: "Mardi",
+    2: "Mercredi",
+    3: "Jeudi",
+    4: "Vendredi",
+    5: "Samedi",
+    6: "Dimanche",
+}
+
 FEATURE_COLUMNS: tuple[str, ...] = (
     "day_of_week",
     "month",
@@ -26,6 +40,7 @@ FEATURE_COLUMNS: tuple[str, ...] = (
     "rolling_mean_7",
     "rolling_mean_14",
     "rolling_mean_28",
+    "rolling_median_7",
     "rolling_std_7",
     "trend_7_28",
 )
@@ -52,7 +67,7 @@ def extract_calendar_features(target_date: pd.Timestamp, days_since_start: int) 
 
 
 def extract_causal_history_features(history_values: Sequence[float]) -> dict[str, float]:
-    """Calcule lags, moyennes mobiles et tendance uniquement à partir de l'historique passé `< t`."""
+    """Calcule lags, moyennes/médiane mobiles et tendance uniquement sur l'historique `< t`."""
     n = len(history_values)
     if n == 0:
         raise ValueError("L'historique passé doit contenir au moins une observation.")
@@ -69,6 +84,7 @@ def extract_causal_history_features(history_values: Sequence[float]) -> dict[str
 
     window_7 = arr[-7:] if n >= 7 else arr
     roll_std_7 = float(np.std(window_7, ddof=0)) if len(window_7) > 1 else 0.0
+    roll_median_7 = float(np.median(window_7))
     rm7 = _roll_mean(7)
     rm14 = _roll_mean(14)
     rm28 = _roll_mean(28)
@@ -83,6 +99,7 @@ def extract_causal_history_features(history_values: Sequence[float]) -> dict[str
         "rolling_mean_7": rm7,
         "rolling_mean_14": rm14,
         "rolling_mean_28": rm28,
+        "rolling_median_7": roll_median_7,
         "rolling_std_7": roll_std_7,
         "trend_7_28": rm7 - rm28,
     }
@@ -93,24 +110,24 @@ def build_single_step_feature_row(
     history_values: Sequence[float],
     days_since_start: int,
 ) -> dict[str, float]:
-    """Construit le vecteur complet de variables explicatives pour une date cible future ou de test."""
+    """Construit le vecteur complet de variables explicatives pour une date cible."""
     row = extract_calendar_features(target_date, days_since_start=days_since_start)
     row.update(extract_causal_history_features(history_values))
     return row
 
 
 def build_supervised_dataset(
-    open_day_series: pd.DataFrame, min_history_lags: int = 14
+    active_series: pd.DataFrame, min_history_lags: int = 14
 ) -> pd.DataFrame:
-    """Construit le jeu supervisé strictement causal à partir d'une série de jours ouverts.
+    """Construit le jeu supervisé strictement causal à partir d'une série ordonnée.
 
     Chaque ligne `t >= min_history_lags` n'utilise que `quantity_sold[:t]` (jamais `t` ni `> t`).
     """
-    df = open_day_series.sort_values("sale_date").reset_index(drop=True).copy()
+    df = active_series.sort_values("sale_date").reset_index(drop=True).copy()
     df["sale_date"] = pd.to_datetime(df["sale_date"])
     if len(df) <= min_history_lags:
         raise ValueError(
-            f"Historique insuffisant ({len(df)} jours ouverts) : au moins {min_history_lags + 1} jours requis."
+            f"Historique insuffisant ({len(df)} jours actifs) : au moins {min_history_lags + 1} jours requis."
         )
 
     start_date = df["sale_date"].iloc[0]
@@ -130,21 +147,3 @@ def build_supervised_dataset(
         rows.append(feats)
 
     return pd.DataFrame(rows)
-
-
-def detect_closed_weekdays(open_store_dates: pd.DatetimeIndex, min_weeks: int = 4) -> set[int]:
-    """Identifie les jours de la semaine où le magasin est habituellement fermé (ex. samedi UCI)."""
-    if len(open_store_dates) == 0:
-        return set()
-    span_days = int((open_store_dates.max() - open_store_dates.min()).days) + 1
-    approx_weeks = span_days / 7.0
-    if approx_weeks < min_weeks:
-        return set()
-
-    counts = pd.Series(open_store_dates.day_of_week).value_counts().to_dict()
-    closed: set[int] = set()
-    for dow in range(7):
-        ratio = counts.get(dow, 0) / approx_weeks
-        if ratio < 0.10:
-            closed.add(dow)
-    return closed

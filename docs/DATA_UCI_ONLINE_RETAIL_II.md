@@ -31,10 +31,18 @@ Pipeline implémenté dans [src/preprocessing/uci_pipeline.py](file:///c:/Users/
 - **Prix invalides et codes non-marchands** : **2 626** lignes à prix `<= 0` et **4 571** lignes de frais/ajustements (`POST`, `DOT`, `M`, `BANK CHARGES`, `AMAZONFEE`, etc.) filtrées.
 - **Descriptions manquantes** : **3 914** imputées à partir du libellé le plus fréquent du même `StockCode` (`0` supprimée).
 - **Ventes valides finales** : **1 003 342** lignes sur **4 726** produits distincts (`2009-12-01` à `2011-12-09`).
-- **Agrégation journalière & calendrier** : **529 862** lignes produit-jour sur **604** jours d'activité du magasin (pour **739** jours calendaires, soit **135** jours sans aucune transaction / magasin fermé). `build_product_daily_series` distingue explicitement `zero_sale_open_day` (`0`) de `store_closed_no_data` (`NaN`).
+- **Agrégation journalière & calendrier** : **529 862** lignes produit-jour sur **604** jours d'activité du magasin (pour **739** jours calendaires, soit **135** jours sans aucune transaction, ouverture inconnue). `build_product_daily_series` distingue explicitement `zero_sale_open_day` (`0`) de `store_closed_no_data` (`NaN`).
 
 ## 4. Mode démonstration et limites méthodologiques
 
 - **Sous-ensemble démonstration** : **35** produits sélectionnés (`min_active_days >= 120`, **19 630** lignes de ventes journalières réelles).
 - **Paramètres simulés (identifiés par `is_demo_generated = True`)** : le dataset UCI ne contient ni stocks initiaux, ni coûts d'achat, ni délais fournisseurs, ni stocks de sécurité, ni priorités, ni commandes en cours. Ces paramètres sont générés de façon reproductible (`seed=42`) pour le magasin `DEMO-STORE-01` et ne doivent jamais être présentés comme des données UCI réelles.
 - **Approximation de la demande** : les ventes historiques ne reflètent que la demande *satisfaite* ; en cas de rupture de stock passée, les ventes enregistrées sous-estiment la demande réelle (demande censurée).
+
+## 5. Calendrier et limites de l’évaluation F2
+
+Sur 739 jours, 604 comportent une activité et 135 ne comportent aucune transaction. Le samedi est supposé fermé pour les projections démo. Le 5 décembre 2009 fait exception avec 431 unités vendues pour 15 références, conservées dans l’historique. Les 31 dates sans activité hors samedi restent inconnues. L’absence de transaction ne prouve pas une fermeture.
+
+À partir de la première observation du produit, une date active du magasin sans vente de ce produit donne zéro. Une fermeture présumée et une date inconnue ont des statuts distincts, sans cible historique. Une ouverture exceptionnelle observée prévaut sur l’horaire. En évaluation, l’horaire prévu reste fixé avant la fenêtre et les ventes exceptionnelles sont comparées à la prévision de zéro. Les dates inconnues ne changent pas le déroulement récursif de la fenêtre.
+
+Les ventes UCI mesurent la demande satisfaite et peuvent sous-estimer la demande lors de ruptures. Les 35 références ont été choisies pour leur activité sur l’historique complet, ce qui favorise des produits réguliers. La comparaison entre modèles concerne ce sous-ensemble de démonstration uniquement. Les produits mélangent des attributs UCI et des paramètres simulés. Les fiches produits, stocks et fournisseurs simulés portent `is_demo_generated=True`. Les commandes portent `source=demo_generated`.

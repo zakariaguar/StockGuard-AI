@@ -58,7 +58,7 @@ def main() -> None:
         st.info(
             f"**Mode démonstration actif** — Magasin courant : `{store_label}` (id={store_id}). "
             "Les ventes historiques proviennent du dataset réel **UCI Online Retail II** ; les stocks initiaux, "
-            "coûts d'achat, délais fournisseurs et commandes en cours générés pour la démo sont marqués `is_demo_generated=True`."
+            "coûts d'achat, et délais fournisseurs simulés portent `is_demo_generated=True`. Les commandes simulées portent `source=demo_generated`."
         )
 
     # 1. Modèles CSV téléchargeables
@@ -71,7 +71,7 @@ def main() -> None:
                 data=generate_empty_template_csv_bytes(import_type),
                 file_name=schema.template_filename,
                 mime="text/csv",
-                use_container_width=True,
+                width="stretch",
                 key=f"dl_{import_type}",
             )
 
@@ -119,12 +119,12 @@ def main() -> None:
         f"Colonnes optionnelles : `{', '.join(schema.optional_columns)}`"
     )
 
-    uploaded = st.file_uploader("Choisissez un fichier CSV ou Excel (.xlsx)", type=["csv", "xlsx", "xls"])
+    uploaded = st.file_uploader("Choisissez un fichier CSV ou Excel (.xlsx)", type=["csv", "xlsx"])
     if uploaded is not None:
         try:
             df_raw, file_fmt = read_tabular_file(uploaded.getvalue(), filename=uploaded.name)
             st.markdown("**Aperçu des premières lignes du fichier brut**")
-            st.dataframe(df_raw.head(10), use_container_width=True)
+            st.dataframe(df_raw.head(10), width="stretch")
 
             validation = validate_and_clean_dataframe(df_raw, selected_type)
             m1, m2, m3, m4 = st.columns(4)
@@ -140,11 +140,11 @@ def main() -> None:
                 st.error(f"Colonnes obligatoires manquantes : {', '.join(validation.missing_columns)}")
             elif validation.errors:
                 st.error(f"{len(validation.errors)} erreur(s) détectée(s) lors de la validation :")
-                st.dataframe(pd.DataFrame(validation.errors), use_container_width=True)
+                st.dataframe(pd.DataFrame(validation.errors), width="stretch")
 
             if validation.is_ready_to_commit:
                 st.markdown("**Aperçu des données nettoyées prêtes pour l'enregistrement**")
-                st.dataframe(validation.cleaned_df.head(10), use_container_width=True)
+                st.dataframe(validation.cleaned_df.head(10), width="stretch")
                 if st.button("✅ Confirmer et enregistrer dans MySQL", type="primary"):
                     try:
                         res = commit_import_to_mysql(
@@ -200,7 +200,7 @@ def main() -> None:
         st.caption("Aucun import enregistré pour ce magasin pour le moment.")
     else:
         hist_df = pd.DataFrame(history_rows).drop(columns=["rapport"])
-        st.dataframe(hist_df, use_container_width=True)
+        st.dataframe(hist_df, width="stretch")
         with st.expander("Détail du dernier rapport d'importation"):
             st.json(history_rows[0]["rapport"] or {})
 

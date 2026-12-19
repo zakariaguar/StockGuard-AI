@@ -23,3 +23,12 @@
 3. **Limites des ventes historiques** : les ventes historiques sous-estiment la demande réelle lorsqu'il y a eu rupture de stock (demande censurée). Ce biais est documenté.
 4. **Optimisation réaliste** : les quantités commandées au-delà du besoin vendable sur l'horizon étudié ne doivent pas être valorisées comme du chiffre d'affaires/marge réalisé.
 5. **Explications déterministes** : chaque recommandation ou rejet d'un produit par l'optimiseur est justifié par les valeurs numériques exactes issues des calculs, jamais par un LLM.
+
+## Critères de clôture F2 révisés
+
+- [x] Sélection sur validation, test final indépendant et comparaison équitable des trois modèles.
+- [x] Fenêtres calendaires, conservation des exceptions, gestion des séries courtes et scores par horizon.
+- [x] Test des parcours Streamlit sur données éphémères, consultation de MySQL et contrôle des volumes de démonstration.
+- [x] Évaluation reproductible sur le sous-ensemble UCI et publication des limites dans PROGRESS.md.
+- [x] Valider les sept tests d’intégration avec `python -m pytest --mysql -v` sur stockguard_ai_test uniquement.
+- [x] Contrôler les empreintes de la base principale, le diff et les secrets avant publication.

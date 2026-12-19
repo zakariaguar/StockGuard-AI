@@ -18,7 +18,6 @@ from src.database import (
     Sale,
     Store,
     Supplier,
-    create_mysql_engine,
     create_session_factory,
     initialize_database,
     session_scope,
@@ -160,9 +159,10 @@ def test_uci_cleaning_cancellations_duplicates_and_calendar_distinction() -> Non
     assert statuses["2010-12-04"] == "observed_sale" and qtys["2010-12-04"] == 2.0
 
 
-def test_mysql_import_reimport_rollback_and_store_isolation() -> None:
+@pytest.mark.mysql
+def test_mysql_import_reimport_rollback_and_store_isolation(mysql_engine) -> None:
     """Teste enregistrement MySQL F1, réimportation idempotente, rollback sur erreur et isolation store_id."""
-    engine = create_mysql_engine()
+    engine = mysql_engine
     initialize_database(engine)
     session_factory = create_session_factory(engine)
     tag = uuid.uuid4().hex[:6].upper()
@@ -257,13 +257,14 @@ def test_mysql_import_reimport_rollback_and_store_isolation() -> None:
                     session.delete(st)
 
 
-def test_load_demo_uci_into_mysql_idempotent() -> None:
+@pytest.mark.mysql
+def test_load_demo_uci_into_mysql_idempotent(mysql_engine) -> None:
     """Vérifie le chargement du jeu démo UCI (35 produits) dans `DEMO-STORE-01` sans duplication."""
     pdir = get_app_paths().data_processed
     if not (pdir / "uci_demo_products.parquet").exists():
         pytest.fail("Données préparées UCI absentes dans data/processed/.")
 
-    engine = create_mysql_engine()
+    engine = mysql_engine
     demo_store = initialize_database(engine)
     session_factory = create_session_factory(engine)
 

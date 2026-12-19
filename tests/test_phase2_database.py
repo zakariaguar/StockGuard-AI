@@ -14,7 +14,6 @@ from src.database import (
     Store,
     StoreScopedRepository,
     check_connection,
-    create_mysql_engine,
     create_session_factory,
     initialize_database,
     session_scope,
@@ -37,18 +36,6 @@ EXPECTED_TABLES = {
 }
 
 STORE_SCOPED_TABLES = EXPECTED_TABLES - {"users", "stores"}
-
-
-def _require_live_mysql():
-    """Retourne un moteur MySQL actif ou échoue explicitement si `.env`/MySQL n'est pas configuré."""
-    env_file = PROJECT_ROOT / ".env"
-    if not env_file.exists():
-        pytest.fail("Fichier .env absent : configurez d'abord .env localement pour tester MySQL.")
-    engine = create_mysql_engine()
-    ok, msg = check_connection(engine)
-    if not ok:
-        pytest.fail(msg)
-    return engine
 
 
 def test_orm_metadata_defines_all_12_tables_and_store_isolation() -> None:
@@ -76,9 +63,10 @@ def test_sql_scripts_exist_and_are_idempotent() -> None:
     assert "INSERT IGNORE INTO stores" in seed_sql
 
 
-def test_mysql_live_connection_and_schema() -> None:
+@pytest.mark.mysql
+def test_mysql_live_connection_and_schema(mysql_engine) -> None:
     """Vérifie la connexion MySQL réelle, les 12 tables, contraintes, index et magasin démo."""
-    engine = _require_live_mysql()
+    engine = mysql_engine
     demo_store = initialize_database(engine)
     assert demo_store.code == DEMO_STORE_CODE
     assert demo_store.is_demo is True
@@ -94,9 +82,10 @@ def test_mysql_live_connection_and_schema() -> None:
         assert len(indexes) >= 1, f"Aucun index trouvé sur {table_name}"
 
 
-def test_mysql_crud_operations() -> None:
+@pytest.mark.mysql
+def test_mysql_crud_operations(mysql_engine) -> None:
     """Teste insertion, lecture, modification et suppression sur MySQL."""
-    engine = _require_live_mysql()
+    engine = mysql_engine
     demo_store = initialize_database(engine)
     session_factory = create_session_factory(engine)
     sku_test = f"TEST-CRUD-{uuid.uuid4().hex[:8].upper()}"
@@ -154,9 +143,10 @@ def test_mysql_crud_operations() -> None:
                 session.delete(sup)
 
 
-def test_mysql_store_isolation() -> None:
+@pytest.mark.mysql
+def test_mysql_store_isolation(mysql_engine) -> None:
     """Garantit l'isolation stricte des données entre deux magasins distincts."""
-    engine = _require_live_mysql()
+    engine = mysql_engine
     initialize_database(engine)
     session_factory = create_session_factory(engine)
     tag = uuid.uuid4().hex[:6].upper()
@@ -213,9 +203,10 @@ def test_mysql_store_isolation() -> None:
                     session.delete(st)
 
 
-def test_mysql_reinit_scripts_preserve_existing_data() -> None:
+@pytest.mark.mysql
+def test_mysql_reinit_scripts_preserve_existing_data(mysql_engine) -> None:
     """Vérifie que la réexécution des scripts SQL et de `initialize_database` ne supprime aucune donnée."""
-    engine = _require_live_mysql()
+    engine = mysql_engine
     demo_store = initialize_database(engine)
     session_factory = create_session_factory(engine)
     sku_keep = f"TEST-KEEP-{uuid.uuid4().hex[:8].upper()}"
@@ -244,6 +235,8 @@ def test_mysql_reinit_scripts_preserve_existing_data() -> None:
                         line for line in raw_stmt.splitlines() if not line.strip().startswith("--")
                     ).strip()
                     if stmt and not stmt.upper().startswith("USE "):
+                        if "stockguard_ai" in stmt.lower():
+                            raise RuntimeError("Référence explicite à une base interdite")
                         cur.execute(stmt)
             raw_conn.commit()
         finally:

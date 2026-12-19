@@ -47,10 +47,27 @@
 - Validation complète par 19 tests `pytest` (Phases 1, 2 et 3).
 - **Tests manuels F1 validés dans Streamlit (2026-12-18)** : téléchargement des modèles CSV, chargement du jeu démo UCI, validation et réimportation des produits (`Import #22 enregistré : 0 insertion(s), 3 mise(s) à jour, 0 ligne(s) rejetée(s)`). Vérification MySQL effectuée : aucun doublon sur `TEST-P001`, `TEST-P002`, `TEST-P003`, suppression propre de ces 3 produits fictifs et intégrité confirmée des 35 produits UCI (`19 630` lignes de ventes, `3` fournisseurs, `35` stocks, `7` commandes).
 
-### Phase 4 — Machine Learning & Évaluation F2 (2026-12-18)
+### Version historique de la phase 4 — Machine Learning & Évaluation F2 (2026-12-18)
 - Métriques d'évaluation ([src/evaluation/metrics.py](file:///c:/Users/pc/Documents/StockGuard-AI/src/evaluation/metrics.py)) : `MAE`, `RMSE` et `WAPE` (retourne `None` lorsque la demande réelle cumulée est nulle).
 - Ingénierie de variables causales sans fuite ([src/forecasting/features.py](file:///c:/Users/pc/Documents/StockGuard-AI/src/forecasting/features.py)) : variables calendaires/cycliques (`day_of_week`, `month`, `sin`/`cos`), retards (`lag_1`..`lag_28`), moyennes mobiles décalées (`rolling_mean_7/14/28`, `rolling_std_7`), tendance et détection des jours de fermeture récurrents (ex. samedis dans UCI).
 - Modèles et sélection chronologique ([src/forecasting/models.py](file:///c:/Users/pc/Documents/StockGuard-AI/src/forecasting/models.py), [src/forecasting/service.py](file:///c:/Users/pc/Documents/StockGuard-AI/src/forecasting/service.py)) : comparaison récursive de `RandomForestRegressor` vs moyenne mobile (7 j) et naïve saisonnière sur fenêtre chronologique hors-échantillon ; sélection honnête par plus faible `RMSE`/`MAE`.
 - Résultats réels mesurés sur les 35 produits démo UCI (fenêtre test 30 j) : **19 produits** retenus avec `random_forest`, **15** avec `moving_average` et **1** avec `seasonal_naive`.
 - Page Streamlit [pages/02_Prevision_de_la_demande.py](file:///c:/Users/pc/Documents/StockGuard-AI/pages/02_Prevision_de_la_demande.py) avec graphiques Plotly interactifs (historique, test, prévisions 7/14/30 j) et sauvegarde dans MySQL (`forecasts`).
 - Validation complète par 24 tests `pytest` (Phases 1 à 4).
+
+### Reprise F2 du 19 décembre 2026
+
+Le protocole ci-dessous remplace les résultats historiques 19/15/1 et la validation de 24 tests mentionnés plus haut. F1 accepte CSV et XLSX. F2 conserve les trois modèles. Les fenêtres de validation et test couvrent chacune 30 jours calendaires. Le modèle retenu pour chaque produit minimise la RMSE de validation, puis la MAE, puis la complexité. Sur 35 références de démo, 19 moyennes mobiles, 13 Random Forest et 3 naïves saisonnières. Calcul en mémoire en 191,79 s hors lecture du Parquet, avec `python -m scripts.evaluate_phase4`.
+
+| Fenêtre | Jours depuis l’origine | Observations produit-jour | MAE | RMSE | WAPE |
+|---|---:|---:|---:|---:|---:|
+| Validation | 7 | 210 | 44,65 | 73,17 | 82,18 % |
+| Validation | 14 | 420 | 46,86 | 75,10 | 96,36 % |
+| Validation entière | 30 | 910 | 56,83 | 130,98 | 93,48 % |
+| Test | 7 | 210 | 67,72 | 137,94 | 74,67 % |
+| Test | 14 | 420 | 63,14 | 118,92 | 78,45 % |
+| Test entier | 30 | 910 | 62,28 | 135,30 | 85,01 % |
+
+Scores regroupés sur les couples produit-date observés, avec les prédictions non arrondies. La validation sert à choisir le modèle. Le test évalue ce choix sur une seule période. La forte erreur sur les volumes limite l’usage opérationnel. Les références de démonstration ont été choisies sur la période complète, donc ces résultats ne permettent pas de généraliser à tous les commerces.
+
+42 tests réussis en 94,29 s, dont 35 locaux et 7 sur stockguard_ai_test. Serveur Streamlit local HTTP 200 et pages chargées via AppTest. Parcours individuel et global contrôlés sur SQLite en mémoire. Une exécution individuelle via Streamlit sur MySQL de test a produit 51 lignes avec trois jeux de scores distincts. Les empreintes des 12 tables principales sont identiques avant et après les essais. Les 19 630 ventes concordent avec le Parquet démo et les 1 836 anciennes prévisions sont conservées.

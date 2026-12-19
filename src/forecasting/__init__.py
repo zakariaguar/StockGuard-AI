@@ -1,18 +1,20 @@
-"""Module F2 : prévision de la demande (features causales, Random Forest vs baselines, persistance)."""
+"""Module F2 : prévision de la demande (Train/Validation/Test sans fuite, baselines, MySQL)."""
 
 from src.forecasting.features import (
+    DEMO_UCI_CLOSED_WEEKDAYS,
     FEATURE_COLUMNS,
+    WEEKDAY_NAMES_FR,
     build_single_step_feature_row,
     build_supervised_dataset,
-    detect_closed_weekdays,
     extract_calendar_features,
     extract_causal_history_features,
 )
 from src.forecasting.models import (
     ModelBenchmark,
     ProductForecastResult,
-    chronological_train_test_split,
-    prepare_open_day_series,
+    chronological_train_val_test_split,
+    normalize_closed_weekdays,
+    prepare_daily_series,
     recursive_moving_average,
     recursive_random_forest_forecast,
     recursive_seasonal_naive,
@@ -26,18 +28,20 @@ from src.forecasting.service import (
 )
 
 __all__ = [
+    "DEMO_UCI_CLOSED_WEEKDAYS",
     "FEATURE_COLUMNS",
     "ModelBenchmark",
     "ProductForecastResult",
+    "WEEKDAY_NAMES_FR",
     "build_single_step_feature_row",
     "build_supervised_dataset",
-    "chronological_train_test_split",
-    "detect_closed_weekdays",
+    "chronological_train_val_test_split",
     "extract_calendar_features",
     "extract_causal_history_features",
     "load_store_sales_dataframe",
+    "normalize_closed_weekdays",
     "persist_product_forecast",
-    "prepare_open_day_series",
+    "prepare_daily_series",
     "recursive_moving_average",
     "recursive_random_forest_forecast",
     "recursive_seasonal_naive",
