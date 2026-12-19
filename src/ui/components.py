@@ -99,7 +99,11 @@ def page(n, render):
         sf = factory()
         with sf() as s:
             shop = active(s)
-            header(shop, n)
+            if n in (0, 7):
+                from .workspace import title
+                title(shop, n)
+            else:
+                header(shop, n)
             render(s, shop, sf)
     except SQLAlchemyError:
         st.error(t("Accès au magasin impossible. Vérifiez la connexion."))

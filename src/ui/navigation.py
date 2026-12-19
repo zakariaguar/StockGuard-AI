@@ -16,7 +16,6 @@ def start():
     icon = base64.b64encode((ASSETS/"icons/favicon.svg").read_bytes()).decode()
     st.set_page_config(page_title="StockGuard AI", page_icon="data:image/svg+xml;base64,"+icon,
                        layout="wide", initial_sidebar_state="expanded")
-    st.html(ASSETS/"styles/app.css")
     routes = []
     for n, key in enumerate(PAGES):
         path = next((Path(__file__).resolve().parents[2]/"pages").glob(f"{n:02}_*.py"))
@@ -24,6 +23,14 @@ def start():
                               url_path=f"p{n}", default=n == 0))
     st.session_state.routes = routes
     selected = st.navigation(routes, position="hidden")
+    n = next(i for i, route in enumerate(routes) if route.url_path == selected.url_path)
+    if n in (0, 7):
+        from .workspace import sidebar
+        st.session_state.workspace_page = n
+        sidebar(routes, change_language)
+        selected.run()
+        return
+    st.html(ASSETS/"styles/app.css")
     with st.sidebar:
         logo = (ASSETS/"branding/logo-dark.svg").read_text(encoding="utf8")
         encoded = base64.b64encode(logo.encode()).decode()

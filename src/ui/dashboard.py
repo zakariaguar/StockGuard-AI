@@ -10,10 +10,11 @@ from src.database import Forecast, ImportRecord, Inventory, Product, Sale
 from src.inventory.service import analyze
 from src.optimization.service import history, load_plan
 from src.preprocessing import IMPORT_SCHEMAS, generate_empty_template_csv_bytes
-from .charts import ranking, ring, timeline
-from .components import badge, cards, fmt, horizon, link, note, section
+import plotly.graph_objects as go
+from .workspace import line, plot, tr
+from .components import fmt, link, note, section
 from .language import RISK, TYPES, level, t
-from .state import memo, policy
+from .state import memo, policy, pref
 
 
 def overview(s, shop, h, rules):
@@ -60,78 +61,141 @@ def onboarding():
     link(1)
 
 
+COLORS = ["#bd4040", "#d07928", "#7390ac", "#10846a", "#b7bfc5"]
+
+
+def activity(data):
+    section("Ventes et demande prévue")
+    fig = go.Figure()
+    keys = []
+    for field, name, color in (("hist", tr("Ventes", "Sales"), "#345775"),
+                               ("future", tr("Prévision", "Forecast"), "#07846b")):
+        series = sorted(data[field].items())
+        if not series:
+            continue
+        keys.append(f'<span><i class="dot" style="background:{color}"></i>{name}</span>')
+        fig.add_scatter(x=[d for d,v in series], y=[v for d,v in series], name=name,
+                        mode="lines" if len(series)>1 else "markers", fill="tozeroy",
+                        fillcolor="rgba(40,110,115,.07)", line=dict(color=color,width=2),
+                        hovertemplate="%{x|%d/%m/%Y} · %{y:,.1f} u.<extra>"+name+"</extra>")
+    st.html('<div class="key">'+"　".join(keys)+"　·　"+tr("Unités par jour", "Units per day")+"</div>")
+    if data["future"]:
+        fig.add_vrect(x0=min(data["future"]), x1=max(data["future"]), fillcolor="#ebf7f2",
+                      line_width=0, layer="below")
+    fig.update_xaxes(tickformat="%d/%m",nticks=9)
+    fig.update_yaxes(rangemode="tozero",nticks=5)
+    plot(fig,184)
+
+
+def distribution(rows):
+    section("Risques de rupture")
+    if not rows:
+        st.caption(t("Aucune évaluation"))
+        return
+    counts = Counter(r["risk"] for r in rows)
+    parts, labels = [], []
+    for k, color in zip(RISK, COLORS):
+        n = counts[k]
+        if not n and k == "Indisponible":
+            continue
+        if n:
+            parts.append(f'<i style="flex:{n};background:{color}"></i>')
+        labels.append(f'<div class="pair"><span><i class="dot" style="background:{color}"></i>{level(k)}</span>'
+                      f'<span>{fmt(100*n/len(rows),1)} %　　 <b>{n}</b></span></div>')
+    st.html('<div class="track">'+"".join(parts)+'</div><div class="breakdown">'+"".join(labels)+'</div>')
+    link(3)
+
+
+def priorities(risks):
+    a,b = st.columns([3,2],vertical_alignment="center")
+    with a:
+        section("Actions prioritaires")
+    prompt = tr("Référence ou produit", "SKU or product")
+    query = b.text_input(prompt,placeholder=prompt,label_visibility="collapsed").casefold().strip()
+    columns = tr(["Réf.","Désignation","Dispo.","Risque","Rupture est.","Action"],
+                 ["SKU","Product","Available","Risk","Est. stockout","Action"])
+    lines = []
+    for r in sorted(risks, key=lambda x: (list(RISK).index(x["risk"]), -x["lost"])):
+        if query not in (r["sku"]+" "+r["name"]).casefold():
+            continue
+        color = COLORS[list(RISK).index(r["risk"])]
+        name = escape(r["name"])
+        action = (tr("Commander ", "Order ")+fmt(r["order_qty"]) if r["order_qty"] else tr("Vérifier","Review"))
+        lines.append(f'<tr><td>{escape(r["sku"])}</td><td title="{name}">{name}</td><td>{fmt(r["available"])}</td>'
+                     f'<td><i class="dot" style="background:{color}"></i>{level(r["risk"])}</td>'
+                     f'<td>{r["empty"] or "—"}</td><td>{action}</td></tr>')
+    if lines:
+        st.html('<div class="scroll"><table class="sheet products"><thead><tr>' +
+                ''.join(f'<th>{v}</th>' for v in columns)+'</tr></thead><tbody>' +
+                ''.join(lines)+'</tbody></table></div>')
+    else:
+        st.caption(tr("Aucune priorité correspondante.", "No matching priorities."))
+    link(5)
+
+
 def render(s, shop, sf):
-    left, right = st.columns([4, 1], vertical_alignment="bottom")
-    with right:
-        h = horizon()
+    a,b = st.columns([5,2], vertical_alignment="center")
+    with b:
+        periods = {v: str(v)+tr(" jours"," days") for v in (7,14,30)}
+        h = st.segmented_control(t("Horizon (jours)"), [7,14,30], default=pref("horizon",30),
+                                 format_func=periods.__getitem__,
+                                 label_visibility="collapsed",key="desk_h") or pref("horizon",30)
     rules = policy()
     data = memo("snapshot", (shop.id, h, rules), lambda: overview(s, shop, h, rules))
     if not data["count"]:
         onboarding()
         return
-    rows, valid, plan = data["rows"], data["valid"], data["plan"]
-    with left:
-        stamp = data["updated"]
-        st.caption(t("Situation au ")+str(data["origin"] or "—")+"   ·   "+
-                   t("Dernière mise à jour ")+(str(stamp) if stamp else "—")+"   ·   "+
-                   f"{len(valid)}/{data['count']} "+t("prévisions complètes"))
+    valid, plan = data["valid"], data["plan"]
+    a.caption(t("Situation au ")+str(data["origin"] or "—")+"　·　"+
+              f'{len(valid)}/{data["count"]} '+t("prévisions complètes")+"　·　"+
+              t("Dernière mise à jour ")+str(data["updated"] or "—"))
     risks = [r for r in valid if r["risk"] != "Normal"]
     surplus = [r for r in valid if r["excess"]]
     needs = [r for r in valid if r["order_qty"] is not None]
     demand = sum(data["future"].values()) if valid else None
     service = 100*(1-float(sum(r["lost"] for r in valid))/demand) if demand else None
-    money = "UM" if shop.is_demo else shop.currency
-    cards(("Produits actifs", fmt(data["count"]), "box", 1),
-          ("Valeur du stock", fmt(data["value"])+(" "+money if data["value"] is not None else ""), "cash", 0),
-          ("À risque de rupture", fmt(len(risks) if valid else None), "risk", 2),
-          ("En surstock", fmt(len(surplus) if valid else None), "bars", 3))
+    money = tr("UM","MU") if shop.is_demo else escape(shop.currency)
+    stats = [("Valeur du stock",fmt(data["value"]),money),("Produits actifs",data["count"],""),
+             ("À risque de rupture",len(risks) if valid else "—",""),
+             ("En surstock",len(surplus) if valid else "—",""),
+             ("Demande prévue",fmt(demand),"u."),("Service sans achat",fmt(service,2),"%")]
+    st.html('<div class="band">'+''.join(f'<div>{t(k)}<b>{v} <small>{u}</small></b></div>' for k,v,u in stats)+'</div>')
     if not valid:
         note(t("Prévisions incomplètes ou stocks absents. Vérifiez les imports et générez les prévisions."))
         link(2)
-    left, right = st.columns([1.95, 1])
-    with left.container(border=True,key="sgSales"):
-        section("Ventes et demande prévue")
-        st.caption(t("Volumes journaliers · historique sur 60 jours"))
+    left,right = st.columns([2.15,1])
+    with left.container(border=True,key="panelSales"):
         if data["hist"]:
-            timeline(data["hist"], data["future"])
+            activity(data)
         else:
             link(1)
-    with right.container(border=True,key="sgRisk"):
-        section("Risques de rupture")
-        counts = Counter(r["risk"] for r in rows)
-        if rows:
-            ring({level(k): counts[k] for k in list(RISK)[:5]}, len(rows))
-            for k, color in zip(list(RISK)[:5], [2, 3, 1, 0, 4]):
-                if counts[k] or k != "Indisponible":
-                    st.html(f'<div class="sg-top">{badge(level(k),color)}<b>{counts[k]}</b></div>')
+    with right.container(border=True,key="panelRisk"):
+        distribution(data["rows"])
+    left,right = st.columns([2.15,1])
+    with left.container(border=True,key="panelOrders"):
+        priorities(risks)
+    with right.container(border=True,key="panelPlan"):
+        section(tr("Décisions d’achat","Purchase decisions"))
+        line(t("À réapprovisionner"),fmt(sum(bool(r["order_qty"]) for r in needs) if needs else None))
+        line(tr("Besoin calculé","Calculated need"),fmt(sum(r["order_qty"] for r in needs) if needs else None)+" u.")
+        if plan:
+            st.caption(t("Dernier plan compatible · archive"))
+            line(tr("Budget","Budget"),fmt(plan["initial"],2)+" "+money)
+            line(tr("Dépenses","Spend"),fmt(plan["spent"],2)+" "+money)
+            st.html(f'<div class="track"><i style="width:{plan["use"] or 0}%;background:#08765e"></i></div>')
+            line(t("produits financés").capitalize(),plan["selected"])
+            line(tr("Volume financé","Funded quantity"),fmt(plan["units"])+" u.")
         else:
-            st.caption(t("Aucune évaluation"))
-    cards(("À réapprovisionner", fmt(sum(bool(r["order_qty"]) for r in needs) if needs else None), "cart", 4),
-          ("Demande prévue", fmt(demand), "trend", 1),
-          ("Budget du plan utilisé", fmt(plan["spent"], 2) if plan else "—", "cash", 0),
-          ("Service sans achat", fmt(service, 2)+" %" if service is not None else "—", "check", 0))
+            st.caption(t("Aucun plan archivé pour cet horizon, cette date et ces prévisions."))
+        link(6)
     st.caption(t("— Indisponible · projections limitées aux produits évaluables · ventes observées utilisées comme estimation de la demande."))
-    left, right = st.columns(2)
-    with left.container(border=True,key="sgTop"):
-        section("Actions prioritaires")
-        for r in sorted(risks, key=lambda x: (list(RISK).index(x["risk"]), -x["lost"]))[:5]:
-            st.html(f'<div class="sg-item"><div>{escape(r["sku"])} · {escape(r["name"][:35])}<br>'
-                    f'<small>{t("Non satisfaite")} · {fmt(r["lost"],1)} u.</small></div>'
-                    f'{badge(level(r["risk"]), {"Critique":2,"Élevé":3,"Faible":1}[r["risk"]])}</div>')
-        if not risks:
-            st.caption(t("Aucun risque identifié sur les produits évalués."))
-        link(5)
-    with right.container(border=True,key="sgValue"):
-        section("Capital excédentaire par produit")
-        if surplus:
-            ranking([(r["sku"], r["capital"]) for r in surplus], 2)
-        else:
-            st.caption(t("Aucun excédent calculé."))
+    with st.expander(t("Capital excédentaire par produit")):
+        for r in sorted(surplus,key=lambda r:-r["capital"]):
+            line(r["sku"],fmt(r["capital"],2)+" "+money)
         link(4)
-    if plan:
-        section("Dernier plan compatible · archive")
-        st.caption(plan["rid"]+" · "+str(plan["selected"])+" "+t("produits financés"))
-        ranking([(r["sku"], r["cost"]) for r in plan["rows"] if r["qty"]])
-    else:
-        st.caption(t("Aucun plan archivé pour cet horizon, cette date et ces prévisions."))
-    link(6)
+        if plan:
+            section("Dernier plan compatible · archive")
+            st.caption(plan["rid"])
+            for r in plan["rows"]:
+                if r["qty"]:
+                    line(r["sku"],fmt(r["cost"],2)+" "+money)
