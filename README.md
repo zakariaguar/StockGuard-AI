@@ -47,3 +47,24 @@ Depuis la racine du dépôt, lancer `.\.venv\Scripts\python.exe -m scripts.evalu
 F1 accepte CSV et XLSX. Convertir les anciens fichiers XLS avant import.
 
 Les tests locaux utilisent notamment Streamlit AppTest avec SQLite en mémoire. Les sept tests MySQL sont désactivés par défaut. Pour les activer, préparer **stockguard_ai_test** vide et dédiée avec les permissions locales nécessaires, puis lancer `.\.venv\Scripts\python.exe -m pytest --mysql -v`. Utiliser `-m mysql --mysql` pour les seuls tests d’intégration. Ces tests créent des tables, chargent la démo et manipulent des enregistrements uniquement dans la base de test. Ne pas y importer de données privées. Ne pas exécuter les scripts SQL manuellement pour préparer cette base, ils ciblent le magasin principal.
+
+## Suivre les stocks et préparer une commande (F3 à F5)
+
+Dans Streamlit, exécuter F2 pour tous les produits du magasin choisi avant de consulter **Ruptures**, **Surstock** et **Réapprovisionnement**. Les anciennes séries FC ne permettent pas de distinguer les scores par horizon. Sans série F2H complète alignée sur la dernière vente, la page signale une prévision indisponible.
+
+Les trois pages proposent les horizons 7, 14 et 30 jours. Les filtres s’appliquent au tableau, aux indicateurs, au CSV et à l’enregistrement des alertes. Le bouton d’enregistrement consigne ensemble les résultats F3 à F5 concernés. Il ne passe aucune commande. Vérifier les propositions, les réceptions et les dates avant toute décision.
+
+Pour revoir la démo de test existante sans écrire dans le magasin principal, lancer depuis la racine en PowerShell
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.evaluate_phase5
+```
+
+Pour consulter la même démo dans Streamlit, ouvrir un terminal PowerShell dédié puis exécuter
+
+```powershell
+$env:DB_NAME = 'stockguard_ai_test'
+.\.venv\Scripts\python.exe -m streamlit run app.py
+```
+
+Fermer ce terminal après usage. Sur une nouvelle base de test, exécuter d’abord les tests MySQL avec les Parquet locaux, puis générer les prévisions F2 sur cette base. Les règles de calcul et les seuils figurent dans [l’architecture](docs/ARCHITECTURE.md).

@@ -81,3 +81,27 @@ Le découpage en jours calendaires précède le filtrage des cibles inconnues. L
 La MAE et la RMSE sont exprimées en unités. Le WAPE est la somme des erreurs absolues divisée par la somme des valeurs absolues observées. Il est indéfini si le dénominateur est nul. Un score par horizon porte sur les observations des H premiers jours calendaires. Il reste absent si la fenêtre ne couvre pas H jours ou si aucune cible n’y est connue.
 
 Les identifiants F2H distinguent les nouvelles insertions des anciennes. La transaction ajoute 51 lignes par produit prévu. Les colonnes de scores portent sur le test de chaque horizon, avec WAPE en ratio et NULL si indisponible. Les scores globaux et ceux de validation restent en mémoire. Les anciens enregistrements restent intacts. Les modèles RF sont séparés par magasin et exécution. Aucun changement de schéma.
+
+## 7. Règles de gestion F3 à F5
+
+### Projection et risque
+
+Le jour 0 est la dernière date de vente du magasin. Les stocks simulés sont réputés mesurés à cette date, indépendamment de leur date technique de chargement. Les autres stocks exigent un comptage de même date. Les références sans inventaire exploitable ou sans prévision complète restent indisponibles. L’identifiant F2H marque le protocole, sans garantie de précision ni détection automatique des réimports historiques à date inchangée. Relancer F2 après réimportation.
+
+Disponible initial = physique − réservé. Les réservations sont fixes. Par jour, solde = disponible précédent + réceptions − demande. Disponible final = max(0, solde). Demande non satisfaite = max(0, −solde), sans report. Les commandes pending et in_transit déjà passées sont comptées une fois par référence et produit à la date prévue, avant les ventes. Les commandes échues sont signalées et exclues. Aucune nouvelle proposition ne figure dans la trajectoire de référence.
+
+Épuisement au premier disponible nul, même si la dernière vente est intégralement servie. Sécurité franchie au premier disponible strictement inférieur au seuil, jour 0 inclus. Critique à 2 jours ou moins, élevé ensuite jusqu’au maximum de 7 jours et du délai produit, faible pour tout autre épuisement ou franchissement, normal sinon. Les bornes 2 et 7 sont modifiables.
+
+### Surstock
+
+Moyenne journalière = demande cumulée / jours calendaires. Couverture = disponible / moyenne. Une moyenne nulle rend la couverture indéfinie. Cible = sécurité + plafond(moyenne × jours de couverture), avec seuil du produit puis du magasin, ou surcharge explicite. Cette extrapolation suppose un rythme stable au-delà de la fenêtre. Excédent = max(0, disponible − cible). Capital immobilisé en excès = excédent × coût d’achat. Valeur totale = physique × coût d’achat. Les valeurs simulées sont sans conversion de devise.
+
+Normal sans excès. Avec excès, risque faible sous 1,25 fois la cible, élevé à partir de 1,25 et critique à partir de 2 ou si la cible est nulle. Multiplicateurs configurables.
+
+### Réapprovisionnement
+
+L est le délai fournisseur propre au produit. Position à délai = disponible + réceptions des L premiers jours. Point de commande = sécurité + plafond(demande cumulée pendant L). Ces repères agrégés sont complétés par la trajectoire datée pour ne pas compenser une rupture par une livraison tardive. Si L atteint ou dépasse l’horizon, aucune quantité n’est proposée.
+
+Une commande en fin de journée t devient utilisable au début de t + L + 1. La première date accessible avec perte ou passage sous sécurité détermine la réception requise. Reculer de L + 1 jours donne la dernière date de commande. La revue couvre 7 jours par défaut, bornée par l’horizon. La cible à réception couvre la sécurité et le maximum des besoins nets cumulés depuis la réception sur cette revue. Soustraire le disponible projeté la veille puis arrondir le besoin positif au supérieur. Appliquer lot minimum, maximum et place libre avant ventes à chaque réception. Si le minimum ne tient pas, signaler le blocage. Le montant minimum fournisseur est à vérifier sur le panier. Une seule proposition est produite par produit, sans allocation budgétaire.
+
+Le seuil WAPE de vigilance est réglable, à 50 % par défaut. L’absence de score déclenche une réserve. Ni les dates ni les niveaux de criticité ne constituent une probabilité.

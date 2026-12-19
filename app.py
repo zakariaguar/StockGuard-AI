@@ -1,4 +1,4 @@
-"""Point d'entrée principal Streamlit de StockGuard AI (Phase 3 : socle + F1)."""
+"""Point d'entrée principal Streamlit de StockGuard AI (Phase 5)."""
 
 import streamlit as st
 
@@ -16,13 +16,14 @@ def main() -> None:
 
     st.sidebar.title(translate("app.title"))
     st.sidebar.caption(translate("app.sidebar_nav"))
-    st.sidebar.info("Mode démonstration — Magasin DEMO-STORE-01 (Phase 4 : F1 & F2 actives)")
+    st.sidebar.info("Mode démonstration — Magasin DEMO-STORE-01 (Phase 5 · F1 à F5)")
 
     st.title(translate("app.title"))
     st.subheader(translate("app.subtitle"))
     st.success(
-        "La base MySQL `stockguard_ai` et les fonctionnalités **F1 — Importation des données** et "
-        "**F2 — Prévision de la demande (ML & baselines)** sont actives. Utilisez le menu latéral pour naviguer."
+        "Importez les données (F1), puis lancez une prévision pour tous les produits (F2). "
+        "Consultez ensuite les **ruptures estimées (F3)**, le **surstock (F4)** et "
+        "les **propositions de réapprovisionnement (F5)**."
     )
     st.info(
         "Transparence des données : les ventes historiques du jeu de démonstration proviennent du dataset public "

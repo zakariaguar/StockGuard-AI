@@ -48,3 +48,9 @@ Les identifiants restent strictement locaux dans `.env` (exclu par `.gitignore`)
 - `DB_USER=stockguard_user`
 - `DB_PASSWORD=` (à renseigner localement par l'utilisateur)
 - `DB_NAME=stockguard_ai`
+
+## Phase 5 — journal sans migration
+
+Le service filtre chaque source par store_id. Il retient par produit et horizon la série F2H la plus récente recouvrant la fenêtre et exige toutes les dates de J+1 à J+H. Les anciennes prévisions restent intactes. Le service ne crée ni commande ni mouvement de stock.
+
+Le bouton d’enregistrement ajoute à alerts les types stockout, overstock, replenishment ou data_gap. Le champ explanation contient le détail JSON du calcul avec origine, paramètres, référence de prévision, fiabilité et justification. Le verrou du magasin et la comparaison du contenu des alertes ouvertes rendent la répétition identique sans effet. Une nouvelle analyse différente conserve l’historique. La résolution des anciennes alertes reste manuelle. Les valeurs répétées dans plusieurs types d’alerte ne doivent pas être cumulées.

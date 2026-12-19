@@ -9,7 +9,7 @@
 | Phase 2 | Base de données MySQL (`stockguard_ai`) et connexion SQLAlchemy / PyMySQL | Terminée |
 | Phase 3 | Dataset UCI Online Retail II, nettoyage et importation (**F1**) | Terminée |
 | Phase 4 | Prévision de la demande ML & évaluation (**F2**) | Terminée |
-| Phase 5 | Ruptures, surstock et réapprovisionnement (**F3, F4, F5**) | À faire |
+| Phase 5 | Ruptures, surstock et réapprovisionnement (**F3, F4, F5**) | Terminée |
 | Phase 6 | Optimisation budgétaire PuLP / HiGHS (**F6**) | À faire |
 | Phase 7 | Simulateur de scénarios (**F7**) | À faire |
 | Phase 8 | Explication des décisions et comparaison des stratégies (**F8, F9**) | À faire |
@@ -71,3 +71,19 @@ Le protocole ci-dessous remplace les résultats historiques 19/15/1 et la valida
 Scores regroupés sur les couples produit-date observés, avec les prédictions non arrondies. La validation sert à choisir le modèle. Le test évalue ce choix sur une seule période. La forte erreur sur les volumes limite l’usage opérationnel. Les références de démonstration ont été choisies sur la période complète, donc ces résultats ne permettent pas de généraliser à tous les commerces.
 
 42 tests réussis en 94,29 s, dont 35 locaux et 7 sur stockguard_ai_test. Serveur Streamlit local HTTP 200 et pages chargées via AppTest. Parcours individuel et global contrôlés sur SQLite en mémoire. Une exécution individuelle via Streamlit sur MySQL de test a produit 51 lignes avec trois jeux de scores distincts. Les empreintes des 12 tables principales sont identiques avant et après les essais. Les 19 630 ventes concordent avec le Parquet démo et les 1 836 anciennes prévisions sont conservées.
+
+### Phase 5 — 19 décembre 2026
+
+Projection, rupture estimée, surstock et recommandations sans budget dans `src/inventory/`. Trois pages Streamlit avec filtres, projections, indicateurs et export CSV. Les tests d’intégration ont utilisé uniquement stockguard_ai_test. Les empreintes des 12 tables principales concordent avec la fin de phase 4.
+
+Résultats de la démo sur 35 produits sélectionnés, référence du 9 décembre 2011, exécution de test F2H-5BC9AA4F8F (1 785 lignes). Les ventes UCI sont observées, les paramètres physiques et financiers sont simulés. Les horizons sont alternatifs et ne doivent pas être additionnés.
+
+| Jours | Épuisements | Sous sécurité | Unités non satisfaites | Produits excédentaires | Capital excédentaire | Produits à commander | Unités proposées | Quantités inconnues |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 7 | 7 | 10 | 631,44 | 8 | 23 424,70 | 2 | 394 | 23 |
+| 14 | 11 | 12 | 3 819,28 | 9 | 22 126,96 | 12 | 5 166 | 0 |
+| 30 | 16 | 18 | 16 641,02 | 9 | 22 723,98 | 18 | 8 656 | 0 |
+
+À 30 jours, 10 commandes proposées dès la référence. Le stock physique vaut 66 581,05 unités monétaires simulées, dont 17 735 unités de produit excédentaires. 34 références atteignent le seuil WAPE de 50 %. Le calcul illustre la méthode sans mesurer la performance en exploitation.
+
+60 tests réussis dont les 42 préexistants. Contrôles AppTest des trois pages sur les 35 produits. Enregistrement de 45 alertes à 30 jours, puis 0 ajout lors de la répétition. Aucun ordre fournisseur créé.

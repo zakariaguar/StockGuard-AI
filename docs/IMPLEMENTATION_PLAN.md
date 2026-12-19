@@ -32,3 +32,12 @@
 - [x] Évaluation reproductible sur le sous-ensemble UCI et publication des limites dans PROGRESS.md.
 - [x] Valider les sept tests d’intégration avec `python -m pytest --mysql -v` sur stockguard_ai_test uniquement.
 - [x] Contrôler les empreintes de la base principale, le diff et les secrets avant publication.
+
+## Validation de la phase 5
+
+- [x] Projection des stocks avec réceptions datées et ventes perdues séparées.
+- [x] F3, F4, F5 avec paramètres, contraintes, avertissements et CSV.
+- [x] Journal MySQL sans migration et isolation par magasin.
+- [x] Contrôle sur 35 produits, tests de non-régression et essais Streamlit.
+
+La phase 6 reste à autoriser séparément.
