@@ -10,7 +10,7 @@
 | Phase 3 | Dataset UCI Online Retail II, nettoyage et importation (**F1**) | Terminée |
 | Phase 4 | Prévision de la demande ML & évaluation (**F2**) | Terminée |
 | Phase 5 | Ruptures, surstock et réapprovisionnement (**F3, F4, F5**) | Terminée |
-| Phase 6 | Optimisation budgétaire PuLP / HiGHS (**F6**) | À faire |
+| Phase 6 | Optimisation budgétaire PuLP / HiGHS (**F6**) | Terminée |
 | Phase 7 | Simulateur de scénarios (**F7**) | À faire |
 | Phase 8 | Explication des décisions et comparaison des stratégies (**F8, F9**) | À faire |
 | Phase 9 | Interface Streamlit complète (10 pages) et intégration | À faire |
@@ -87,3 +87,11 @@ Résultats de la démo sur 35 produits sélectionnés, référence du 9 décembr
 À 30 jours, 10 commandes proposées dès la référence. Le stock physique vaut 66 581,05 unités monétaires simulées, dont 17 735 unités de produit excédentaires. 34 références atteignent le seuil WAPE de 50 %. Le calcul illustre la méthode sans mesurer la performance en exploitation.
 
 60 tests réussis dont les 42 préexistants. Contrôles AppTest des trois pages sur les 35 produits. Enregistrement de 45 alertes à 30 jours, puis 0 ajout lors de la répétition. Aucun ordre fournisseur créé.
+
+### Phase 6 — 19 décembre 2026
+
+F6 utilise PuLP 4.3.1 et HiGHS 1.16.1. Les quatre objectifs sont la marge, le volume servi, la priorité et le compromis normalisé. Le départage minimise les achats. La page Streamlit comporte une comparaison sans achat, trois graphiques, les contraintes par produit, le CSV et la sauvegarde explicite des plans. Aucune commande créée.
+
+La [note scientifique](docs/OPTIMIZATION_MODEL.md) détaille l’évaluation. Sur 35 produits à 30 jours, F5 brut 7 260,73 et éligible 6 718,37 après minima par fournisseur et date. Les 16 calculs ont abouti à deux passes optimales. À budget complet, 7 639 unités, dépense 6 591,51, marge estimée 33 097,15 et demande non satisfaite 9 002,93. Les montants sont simulés et le WAPE global élevé limite leur portée.
+
+87 tests réussis en 107,32 secondes, dont les 60 précédents. Parcours Streamlit contrôlé par AppTest avec sauvegarde et relecture de 35 lignes dans la base dédiée. Empreintes des 12 tables principales inchangées. Phase 7 en attente.

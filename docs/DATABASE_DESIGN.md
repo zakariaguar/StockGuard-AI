@@ -54,3 +54,9 @@ Les identifiants restent strictement locaux dans `.env` (exclu par `.gitignore`)
 Le service filtre chaque source par store_id. Il retient par produit et horizon la série F2H la plus récente recouvrant la fenêtre et exige toutes les dates de J+1 à J+H. Les anciennes prévisions restent intactes. Le service ne crée ni commande ni mouvement de stock.
 
 Le bouton d’enregistrement ajoute à alerts les types stockout, overstock, replenishment ou data_gap. Le champ explanation contient le détail JSON du calcul avec origine, paramètres, référence de prévision, fiabilité et justification. Le verrou du magasin et la comparaison du contenu des alertes ouvertes rendent la répétition identique sans effet. Une nouvelle analyse différente conserve l’historique. La résolution des anciennes alertes reste manuelle. Les valeurs répétées dans plusieurs types d’alerte ne doivent pas être cumulées.
+
+## Phase 6 — plans F6 sans migration
+
+Chaque sauvegarde insère une ligne par produit analysé dans optimization_results, avec un identifiant F6 unique par exécution. recommended_qty est la quantité retenue après optimisation. expected_margin est la marge totale prévue du produit sur les ventes satisfaites. unmet_demand_qty est la demande perdue sur l’horizon. Les colonnes monétaires sont arrondies à la précision du schéma. Le JSON de explanation conserve le détail avant et après, le besoin F5, les paramètres, l’origine, la série F2H, la fiabilité, les exclusions, le statut et le temps. Le résumé global répété est à lire une seule fois par exécution. La table ne contient pas de copie des séries journalières.
+
+La transaction vérifie l’instantané et le magasin, puis ajoute le plan sans modifier les anciennes lignes ni purchase_orders. Les requêtes de consultation filtrent le magasin et le préfixe F6. Aucun champ de conditionnement n’existe dans le catalogue actuel. Le pas est donc une unité.

@@ -46,7 +46,7 @@ Depuis la racine du dépôt, lancer `.\.venv\Scripts\python.exe -m scripts.evalu
 
 F1 accepte CSV et XLSX. Convertir les anciens fichiers XLS avant import.
 
-Les tests locaux utilisent notamment Streamlit AppTest avec SQLite en mémoire. Les sept tests MySQL sont désactivés par défaut. Pour les activer, préparer **stockguard_ai_test** vide et dédiée avec les permissions locales nécessaires, puis lancer `.\.venv\Scripts\python.exe -m pytest --mysql -v`. Utiliser `-m mysql --mysql` pour les seuls tests d’intégration. Ces tests créent des tables, chargent la démo et manipulent des enregistrements uniquement dans la base de test. Ne pas y importer de données privées. Ne pas exécuter les scripts SQL manuellement pour préparer cette base, ils ciblent le magasin principal.
+Les tests locaux utilisent notamment Streamlit AppTest avec SQLite en mémoire. Les tests MySQL sont désactivés par défaut. Pour les activer, préparer **stockguard_ai_test** vide et dédiée avec les permissions locales nécessaires, puis lancer `.\.venv\Scripts\python.exe -m pytest --mysql -v`. Utiliser `-m mysql --mysql` pour les seuls tests d’intégration. Ces tests créent des tables, chargent la démo et manipulent des enregistrements uniquement dans la base de test. Ne pas y importer de données privées. Ne pas exécuter les scripts SQL manuellement pour préparer cette base, ils ciblent le magasin principal.
 
 ## Suivre les stocks et préparer une commande (F3 à F5)
 
@@ -68,3 +68,17 @@ $env:DB_NAME = 'stockguard_ai_test'
 ```
 
 Fermer ce terminal après usage. Sur une nouvelle base de test, exécuter d’abord les tests MySQL avec les Parquet locaux, puis générer les prévisions F2 sur cette base. Les règles de calcul et les seuils figurent dans [l’architecture](docs/ARCHITECTURE.md).
+
+## F6 — Optimisation budgétaire
+
+Après F2, ouvrir **Optimisation budgétaire**. F6 recalcule F5 avec les réglages par défaut sur l’horizon choisi, même sans alertes enregistrées. Les commandes existantes sont prises en compte. Choisir budget et stratégie, régler les coefficients puis lancer HiGHS. Les dates restent celles de F5. Comparer au scénario sans nouvel achat, consulter les références exclues, exporter le CSV et enregistrer le plan si souhaité. L’historique permet de relire les plans du magasin. Aucun ordre réel n’est transmis.
+
+La [note de modélisation](docs/OPTIMIZATION_MODEL.md) explique la formulation entière et présente les 16 mesures. Pour les reproduire sur les 35 références de stockguard_ai_test, avec la démo et les prévisions F2H 30 jours déjà chargées, utiliser les commandes suivantes depuis la racine.
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.evaluate_phase6
+.\.venv\Scripts\python.exe -m pytest tests/test_phase6.py --mysql -v
+.\.venv\Scripts\python.exe -m pytest --mysql -v
+```
+
+Les tests d’intégration nécessitent l’option explicite --mysql et restent cloisonnés sur stockguard_ai_test.

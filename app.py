@@ -1,4 +1,4 @@
-"""Point d'entrée principal Streamlit de StockGuard AI (Phase 5)."""
+"""Point d'entrée principal Streamlit de StockGuard AI (Phase 6)."""
 
 import streamlit as st
 
@@ -16,14 +16,14 @@ def main() -> None:
 
     st.sidebar.title(translate("app.title"))
     st.sidebar.caption(translate("app.sidebar_nav"))
-    st.sidebar.info("Mode démonstration — Magasin DEMO-STORE-01 (Phase 5 · F1 à F5)")
+    st.sidebar.info("Mode démonstration — Magasin DEMO-STORE-01 (Phase 6 · F1 à F6)")
 
     st.title(translate("app.title"))
     st.subheader(translate("app.subtitle"))
     st.success(
         "Importez les données (F1), puis lancez une prévision pour tous les produits (F2). "
         "Consultez ensuite les **ruptures estimées (F3)**, le **surstock (F4)** et "
-        "les **propositions de réapprovisionnement (F5)**."
+        "les **propositions de réapprovisionnement (F5)**, puis optimisez votre **budget (F6)**."
     )
     st.info(
         "Transparence des données : les ventes historiques du jeu de démonstration proviennent du dataset public "

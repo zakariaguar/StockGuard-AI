@@ -41,3 +41,12 @@
 - [x] Contrôle sur 35 produits, tests de non-régression et essais Streamlit.
 
 La phase 6 reste à autoriser séparément.
+
+## Validation F6
+
+- [x] MILP en lots entiers, budget strict, paniers datés et réceptions sans rétroactivité.
+- [x] Quatre stratégies, réserve souple facultative, départage et validation indépendante.
+- [x] Énumération exhaustive, tests MySQL isolés, interface, export et historique.
+- [x] Expérience à quatre budgets sur 35 références. Voir [OPTIMIZATION_MODEL.md](OPTIMIZATION_MODEL.md).
+
+Le simulateur F7 reste en attente d’autorisation.
