@@ -13,7 +13,7 @@ from src.utils.i18n import SUPPORTED_LANGUAGES, translate
 def test_required_project_structure_exists() -> None:
     """Vérifie la présence de l'arborescence et des fichiers attendus en Phase 1."""
     required_dirs = [
-        "pages",
+        "frontend/src",
         "src/database",
         "src/preprocessing",
         "src/forecasting",
@@ -31,19 +31,21 @@ def test_required_project_structure_exists() -> None:
         "sql",
         "tests",
         "docs",
-        ".streamlit",
+        "src/api",
     ]
     for rel_dir in required_dirs:
         assert (PROJECT_ROOT / rel_dir).is_dir(), f"Dossier manquant : {rel_dir}"
 
     required_files = [
-        "app.py",
+        "src/api/main.py",
         ".env.example",
         ".gitignore",
         "requirements.txt",
         "README.md",
         "PROGRESS.md",
-        ".streamlit/config.toml",
+        "frontend/src/main.tsx",
+        "frontend/package.json",
+        "frontend/src/lib/utils.ts",
         "docs/ARCHITECTURE.md",
         "docs/DATABASE_DESIGN.md",
         "docs/IMPLEMENTATION_PLAN.md",

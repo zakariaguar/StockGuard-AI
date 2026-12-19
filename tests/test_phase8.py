@@ -6,7 +6,6 @@ import pandas as pd
 import pytest
 from sqlalchemy import select, func
 from sqlalchemy.orm import sessionmaker
-from streamlit.testing.v1 import AppTest
 
 import src.database as db
 from src.evaluation.backtesting import history_state, observations, windows
@@ -125,7 +124,7 @@ def test_foreign_store():
 
 
 @pytest.mark.mysql
-def test_private_journey(mysql_engine, tmp_path, monkeypatch):
+def test_private_journey(mysql_engine, tmp_path, monkeypatch, api_client):
     # Une transaction externe englobe aussi les commits des services F1/F2.
     with mysql_engine.connect() as conn:
         tx = conn.begin()
@@ -170,23 +169,17 @@ def test_private_journey(mysql_engine, tmp_path, monkeypatch):
             df, _ = load_store_sales_dataframe(s, sid)
             reports = compare(state, prepare_policies(state, df, ()), 5000)
             assert all(r["feasible"] and len(r["rows"]) == 2 for r in reports.values())
-        monkeypatch.setattr(db, "create_mysql_engine", lambda: mysql_engine)
-        monkeypatch.setattr(db, "create_session_factory", lambda engine: sf)
-        for page, downloads in (("08_Explicabilite", 1), ("09_Comparaison_des_strategies", 3)):
-            app = AppTest.from_file("../pages/"+page+".py", default_timeout=120)
-            app.session_state["store_id"] = sid
-            app.run()
-            assert not app.exception
-            app.button[0].click().run()
-            assert not app.exception and not app.error and len(app.get("download_button")) == downloads
-            if downloads == 3:
-                assert len(app.get("plotly_chart")) == 2 and len(app.metric) == 4
-                app.radio[0].set_value("Backtesting").run()
-                app.button[0].click().run()
-                assert not app.exception and len(app.metric) == 4
-            else:
-                app.radio[0].set_value("Technique").run()
-                assert not app.exception and app.dataframe
+        client = api_client(sf, store.code)
+        info = client.post("/explainability", json={"sku":"ATELIER","budget":50}).json()
+        assert info["Prévision"]["model"] == "moving_average"
+        assert len(info["Prévision"]["validation"]) == 3
+        for backtest in (False, True):
+            result = client.post("/comparison",json={"backtest":backtest}).json()
+            assert len(result["totals"]) == 4
+            assert result["rows"] and result["results"]
+        for section in ("totals", "rows"):
+            csv = client.post("/comparison?format=csv&section="+section,json={})
+            assert csv.status_code == 200 and "policy" in csv.text
         tx.rollback()
         assert conn.scalar(select(db.Store.id).where(db.Store.id == sid)) is None
 

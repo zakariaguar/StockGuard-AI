@@ -1,0 +1,168 @@
+"""Contracts tested inside a rollback-only transaction on stockguard_ai_test."""
+import pytest
+from sqlalchemy import select
+from sqlalchemy.orm import sessionmaker
+
+import src.database as db
+from src.application.services import overview
+from src.inventory.projection import Policy
+from src.api.main import app, store_code
+from fastapi.testclient import TestClient
+
+
+@pytest.fixture
+def workspace(mysql_engine):
+    with mysql_engine.connect() as conn:
+        tx = conn.begin()
+        sf = sessionmaker(bind=conn, expire_on_commit=False, join_transaction_mode="create_savepoint")
+        try:
+            with sf.begin() as s:
+                demo = s.scalar(select(db.Store).where(db.Store.code == db.DEMO_STORE_CODE))
+                blank = db.Store(code="UX-EMPTY-TEST", name="Blank shop", is_demo=False)
+                s.add(blank)
+                s.flush()
+                ids = demo.id, blank.id
+            yield sf, *ids
+        finally:
+            tx.rollback()
+
+
+@pytest.fixture
+def client(workspace, api_client):
+    return api_client(workspace[0], db.DEMO_STORE_CODE)
+
+
+pytestmark = pytest.mark.mysql
+
+
+def test_overview(workspace):
+    sf,sid,empty = workspace
+    with sf() as s:
+        data = overview(s,s.get(db.Store,sid),30,Policy())
+        assert data["count"] == len(data["valid"]) == 35
+        assert sum(data["future"].values()) == pytest.approx(63009.73,abs=.02)
+        assert sum(r["excess"]>0 for r in data["valid"]) == 9
+        assert sum(r["order_qty"] for r in data["valid"]) == 8656
+        blank = overview(s,s.get(db.Store,empty),30,Policy())
+        assert blank["value"] is blank["plan"] is None
+        assert not blank["future"]
+
+@pytest.mark.parametrize("path", ["products", "suppliers", "inventory", "sales", "purchase-orders", "forecasts",
+                                  "alerts", "settings", "dashboard", "imports", "optimization", "simulation"])
+def test_reads(client, path):
+    response = client.get("/"+path)
+    assert response.status_code == 200
+    if path == "dashboard":
+        assert response.json()["count"] == 35
+    if path == "sales":
+        assert len(response.json()["rows"]) == 100 and response.json()["has_more"]
+
+
+@pytest.mark.parametrize("path", ["stockouts", "overstock", "replenishment"])
+def test_trajectories(client, path):
+    data = client.post("/"+path, json={}).json()
+    assert len(data["paths"]) == len(data["rows"]) == 35
+    assert all(len(series)==30 for series in data["paths"].values())
+    assert sum(r["order_qty"] for r in data["rows"]) == 8656
+    assert sum(r["excess"]>0 for r in data["rows"]) == 9
+    assert "projected" in client.post("/"+path+"?format=csv", json={}).text
+
+
+def test_switch_store(client):
+    assert client.get("/dashboard").json()["count"] == 35
+    app.dependency_overrides[store_code] = lambda: "UX-EMPTY-TEST"
+    assert client.get("/dashboard").json()["count"] == 0
+    assert client.get("/alerts").json()["rows"] == []
+    for kind in ("products","suppliers","purchase_orders","inventory","sales"):
+        assert client.get("/templates/"+kind).content
+    app.dependency_overrides[store_code] = lambda: "UNKNOWN-STORE"
+    assert client.get("/dashboard").status_code == 404
+
+
+def test_alert_resolution(client, workspace):
+    sf,sid,empty = workspace
+    with sf.begin() as s:
+        p = s.scalar(select(db.Product).where(db.Product.store_id==sid))
+        alert = db.Alert(store_id=sid,product_id=p.id,alert_type="stockout",severity="Critique",explanation="{}")
+        s.add(alert)
+        s.flush()
+        aid = alert.id
+    url = f"/alerts/{aid}/resolve"
+    app.dependency_overrides[store_code] = lambda: "UX-EMPTY-TEST"
+    assert client.post(url).status_code == 404
+    app.dependency_overrides[store_code] = lambda: db.DEMO_STORE_CODE
+    assert client.post(url).status_code == 200
+    with sf() as s:
+        assert s.get(db.Alert,aid).is_resolved
+
+
+def test_guided_upload(client, workspace):
+    sf, demo, empty = workspace
+    files = {"file": ("stock.csv", b"sku,name,unit_price,purchase_cost\nLOCALUX,Local Tea,10,4\n")}
+    url = "/imports/products"
+    preview = client.post(url, files=files).json()
+    assert not preview["ready"]
+    assert client.post(url+"?confirm_digest="+preview["digest"],files=files).status_code == 403
+    app.dependency_overrides[store_code] = lambda: "UX-EMPTY-TEST"
+    assert client.post(url+"?confirm_digest="+preview["digest"],files=files).status_code == 409
+    result = client.post(url, files=files).json()
+    assert result["ready"] and result["preview"]
+    saved = client.post(url+"?confirm_digest="+result["digest"],files=files)
+    assert saved.json()["inserted_count"] == 1
+    with sf() as s:
+        assert list(s.scalars(select(db.Product.store_id).where(db.Product.sku=="LOCALUX"))) == [empty]
+    bad = client.post(url,files={"file":("invalid.csv",b"sku\nA\n")}).json()
+    assert not bad["ready"] and bad["report"]["missing_columns"]
+
+
+def test_settings_and_origin(client):
+    assert client.post("/settings/validate",json={"horizon":14}).json()["horizon"] == 14
+    assert client.post("/settings/validate",json={"weights":[5,1,1]}).status_code == 422
+    assert client.get("/settings").json()["languages"] == ["fr","en"]
+    assert client.get("/products?store_id=2").status_code == 403
+    assert client.post("/simulation",json={"store_id":2}).status_code == 422
+    assert client.get("/health",headers={"Origin":"https://example.org"}).status_code == 403
+    origin = "http://127.0.0.1:5173"
+    assert client.get("/health",headers={"Origin":origin}).headers["access-control-allow-origin"] == origin
+
+
+def test_history_and_scope(client):
+    plan = client.post("/optimization",json={"persist":True}).json()
+    assert plan["spent"] <= plan["initial"]
+    url = "/optimization/"+plan["run_id"]
+    assert client.get(url).json()["rows"] == plan["rows"]
+    sim = client.post("/simulation",json={"save_as":"API","scenario":{"budget":-20}}).json()
+    other = "/simulation/"+str(sim["id"])
+    saved = client.get(other).json()["C"]
+    assert saved["metrics"] == sim["C"]["metrics"]
+    assert len(saved["rows"]) == len(sim["C"]["rows"])
+    for actual, expected in zip(saved["rows"], sim["C"]["rows"], strict=True):
+        assert actual.keys() == expected.keys()
+        for k, v in expected.items():
+            assert actual[k] == (pytest.approx(v, rel=1e-12, abs=1e-12) if isinstance(v, float) else v)
+    app.dependency_overrides[store_code] = lambda: "UX-EMPTY-TEST"
+    for endpoint in [url,other]:
+        assert client.get(endpoint).status_code == 422
+
+
+def test_series(client):
+    url = "/forecasts/series?sku=22178"
+    series = client.get(url).json()
+    assert len(series["rows"]) == 30 and len(series["observed"]) == 90
+    assert set(series["totals"]) == {"7","14","30"}
+    assert "target_date" in client.get(url+"&format=csv").text
+    assert client.get(url+"&run_id=unknown").status_code == 404
+
+
+def test_safe_csv():
+    from src.api.output import output
+    data = output({"rows":[{"name":"=SUM(A1)"}]}, "csv").body.decode("utf-8-sig")
+    assert "'=SUM(A1)" in data
+
+
+def test_api_validation(client):
+    assert client.get("/dashboard?horizon=8").status_code == 422
+    assert client.post("/forecasts", json={}).status_code == 422
+    assert client.post("/simulation", json={"scenario":{"delay":-1}}).status_code == 422
+    assert client.post("/optimization", json={"weights":[100,100,100]}).status_code == 422
+    assert client.post("/imports/demo").status_code == 403

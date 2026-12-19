@@ -1,1 +1,0 @@
-"""StockGuard AI · Presentation."""

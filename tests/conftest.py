@@ -52,3 +52,20 @@ def mysql_engine(request):
         yield engine
     finally:
         engine.dispose()
+
+
+@pytest.fixture
+def api_client():
+    from fastapi.testclient import TestClient
+    from src.api.main import app, factory, store_code
+
+    def create(sf, code):
+        app.dependency_overrides[factory] = lambda: sf
+        app.dependency_overrides[store_code] = lambda: code
+        return TestClient(app, base_url="http://testserver/api/v1/")
+
+    old = app.dependency_overrides.copy()
+    try:
+        yield create
+    finally:
+        app.dependency_overrides = old

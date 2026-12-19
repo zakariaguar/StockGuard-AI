@@ -1,5 +1,21 @@
 # Suivi de progression — StockGuard AI
 
+## Migration React et FastAPI — branche codex/react-migration
+
+La sauvegarde locale `backup/streamlit-pre-react` (5052d7c) conserve le pilote non publié. Les sections antérieures décrivent les étapes historiques. Les instructions actives figurent dans le [guide de migration](docs/REACT_MIGRATION.md).
+
+Le client React se limite au diagnostic. Les moteurs F1 à F9 sont disponibles via 31 opérations sur 27 chemins OpenAPI. Le build TypeScript/Vite et deux appels de santé depuis Chrome vers FastAPI et MySQL de test ont réussi. Les 177 tests passent en bloquant les imports Streamlit et Plotly. Starlette avertit que le transport HTTPX actuel du client de test sera à remplacer. Les empreintes des 12 tables principales n'ont pas changé et les ventes concordent avec le Parquet UCI.
+
+Mesure par extension sur les sources Python, SQL, CSS, SVG, HTML, JS, TS et TSX suivies. Les fichiers de verrouillage, dépendances, configurations JSON, documentation, données et builds générés sont exclus. Le code embarqué reste attribué au fichier hôte.
+
+| Python | Sauvegarde | Migration |
+|---|---:|---:|
+| Lignes non vides, tests inclus | 94,76 % | 94,94 % |
+| Lignes non vides hors tests | 93,40 % | 93,39 % |
+| Octets hors tests, fins de ligne LF | 91,94 % | 93,34 % |
+
+À code Python constant hors tests, 217 lignes supplémentaires dans les autres langages suffiraient à passer sous 90 %. Refaire la mesure lors de la réalisation des écrans. Aucun déploiement public, aucune authentification et aucune fusion dans main à ce stade.
+
 ## État des phases
 
 | Phase | Description | Statut |

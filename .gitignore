@@ -124,3 +124,12 @@ logs/
 *.iso
 *.mp4
 *.avi
+
+
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+*.tsbuildinfo
+
+!frontend/src/lib/
+!frontend/src/lib/*.ts

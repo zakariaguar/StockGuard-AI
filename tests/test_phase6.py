@@ -192,26 +192,23 @@ def test_mysql_plan(mysql_engine):
             save_plan(s, b.id, items, gaps, 500, options, sol, 10)
 
 
-def test_streamlit(monkeypatch):
-    import streamlit as st
-    from streamlit.testing.v1 import AppTest
+def test_api(monkeypatch, api_client):
     from sqlalchemy import create_engine
     from sqlalchemy.pool import StaticPool
     import src.database as db
-    from src.utils.config import PROJECT_ROOT
 
     engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
     store = initialize_database(engine)
-    st.cache_resource.clear()
-    monkeypatch.setattr(db, "create_mysql_engine", lambda: engine)
     monkeypatch.setattr("src.optimization.preparation.prepare", lambda s, sid, h: ([item(store=store.id)], {}))
     try:
-        app = AppTest.from_file(str(PROJECT_ROOT / "pages/06_Optimisation_budgetaire.py"), default_timeout=60).run()
-        app.button[0].click().run()
-        assert not app.exception and len(app.metric) == 8 and len(app.get("plotly_chart")) == 3
-        assert app.get("download_button")
+        c = api_client(db.create_session_factory(engine), db.DEMO_STORE_CODE)
+        params = {"horizon":7}
+        res = c.post("/optimization", json=params)
+        assert res.status_code == 200
+        data = res.json()
+        assert c.post("/optimization?format=csv", json=params).content.startswith(b"\xef\xbb\xbf")
+        assert data["spent"] <= data["initial"] and data["rows"]
     finally:
-        st.cache_resource.clear()
         engine.dispose()
 
 

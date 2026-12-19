@@ -208,23 +208,18 @@ def test_mysql_isolation_and_receipts(mysql_engine):
         assert operational() == before
 
 
-def test_streamlit(monkeypatch):
-    import streamlit as st
-    from streamlit.testing.v1 import AppTest
-    from src.utils.config import PROJECT_ROOT
+def test_api(monkeypatch, api_client):
     engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
     db.initialize_database(engine)
-    st.cache_resource.clear()
-    monkeypatch.setattr(db, "create_mysql_engine", lambda: engine)
     monkeypatch.setattr("src.simulation.snapshot.capture", lambda *args: state())
     try:
-        app = AppTest.from_file(str(PROJECT_ROOT / "pages/07_Simulation_des_scenarios.py"), default_timeout=60).run()
-        app.selectbox[1].select(7).run()
-        app.button[1].click().run()
-        assert not app.exception and len(app.metric) == 9 and len(app.get("plotly_chart")) == 2
-        assert app.get("download_button")
-        app.button[0].click().run()
-        assert not app.metric
+        c = api_client(db.create_session_factory(engine), db.DEMO_STORE_CODE)
+        params = {"horizon":7}
+        res = c.post("/simulation", json=params)
+        assert res.status_code == 200
+        data = res.json()
+        assert c.post("/simulation?format=csv", json=params).content.startswith(b"\xef\xbb\xbf")
+        assert data["A"]["metrics"] == data["B"]["metrics"] == data["C"]["metrics"]
+        assert data["horizon"] == 7
     finally:
-        st.cache_resource.clear()
         engine.dispose()
