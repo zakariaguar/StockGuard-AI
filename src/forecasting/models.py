@@ -55,6 +55,7 @@ class ProductForecastResult:
     horizon_forecasts: dict[int, pd.DataFrame] = field(default_factory=dict)
     closed_weekdays: tuple[int, ...] = ()
     model_artifact_path: Path | None = None
+    global_importance: dict[str, float] = field(default_factory=dict)
 
 
 def normalize_closed_weekdays(closed_weekdays: Sequence[int] | set[int] | None) -> tuple[int, ...]:
@@ -442,4 +443,6 @@ def train_evaluate_and_forecast_product(
         horizon_forecasts=horizon_dfs,
         closed_weekdays=closed_tuple,
         model_artifact_path=model_artifact_path,
+        global_importance=(dict(zip(FEATURE_COLUMNS, map(float, full_rf.feature_importances_)))
+                           if selected_model == "random_forest" else {}),
     )

@@ -58,4 +58,11 @@ Le simulateur F7 reste en attente d’autorisation.
 - [x] Sensibilités, recommandations, export et historique isolé.
 - [x] Sept expériences et vingt niveaux de sensibilité sur les 35 produits de démo.
 
-La comparaison de politiques F9 et l’explicabilité avancée F8 restent en attente.
+## Validation F8 et F9
+
+- [x] Explications simples et techniques, quatre contrefactuels et exports.
+- [x] Trois politiques, contrôle H, quatre budgets et choc de demande commun.
+- [x] Backtesting chronologique sur deux fenêtres, résultats et limites publiés.
+- [x] Parcours indépendant d’UCI et contrôles Streamlit, 153 tests réussis.
+
+La phase 9 reste à autoriser séparément.

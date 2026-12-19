@@ -55,7 +55,7 @@ flowchart LR
 | **F5** Réapprovisionnement | `src/inventory/` | `products`, `suppliers`, `inventory`, `forecasts`, `purchase_orders` | Réapprovisionnement |
 | **F6** Optimisation budgétaire | `src/optimization/` | `products`, `suppliers`, `forecasts`, `optimization_results` | Optimisation budgétaire |
 | **F7** Simulateur de scénarios | `src/simulation/` | `simulations`, `forecasts`, `inventory`, `optimization_results` | Simulation de scénarios |
-| **F8** Explication des décisions | `src/explainability/` | `alerts`, `optimization_results`, `purchase_orders` | Tableau de bord / Optimisation / Réappro |
+| **F8** Explication des décisions | `src/explainability/` | `sales`, `forecasts`, `inventory`, `purchase_orders`, `products`, `suppliers` | Explicabilité |
 | **F9** Comparaison des stratégies | `src/evaluation/` | `sales`, `inventory`, `products`, `suppliers` | Comparaison des stratégies |
 | Paramètres & Démonstration | `src/utils/`, `src/database/` | `stores`, `users` | Paramètres / Tableau de bord |
 
@@ -115,3 +115,9 @@ Dans `src/optimization/`, `preparation.py` fixe les entrées à partir de F3–F
 Dans src/simulation, scenario définit les entrées et leurs limites, snapshot capture des objets immuables et transform dérive la nouvelle trajectoire sans modifier la référence. engine appelle F6 pour A et C. comparison réutilise le rejeu F3 et F4 sur les trois plans et contrôle B. sensitivity calcule les variations univariées et recommendations formule les constats mesurés. service est le seul module F7 qui ajoute une ligne en base.
 
 Le paramètre facultatif keep_unorderable de la préparation F6 conserve pour F7 les trajectoires sans fenêtre d’achat. Le comportement F6 par défaut reste inchangé. La durée solve_seconds mesure les appels PuLP et HiGHS. Voir [le protocole](SIMULATION_MODEL.md).
+
+## 10. Explicabilité et comparaison
+
+Dans src/explainability, service relie les clés magasin, produit, date et exécution F2H aux résultats de forecast, stock, recommendation et optimization. Le modèle final F2 expose ses importances en mémoire. counterfactual appelle la transformation F7 ou la contrainte optionnelle d’inclusion de F6. Voir [F8](EXPLAINABILITY_MODEL.md).
+
+Dans src/evaluation, backtesting sépare le passé du rejeu. policies construit les références et les paniers. comparison orchestre les décisions. simulator réemploie les indicateurs F7 et complète les compteurs de rupture. ui partage les contrôles des deux pages. Les seuls résultats conservés sont ceux de la session et les exports. Aucun changement du schéma. Voir [F9](STRATEGY_COMPARISON.md).

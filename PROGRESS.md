@@ -12,7 +12,7 @@
 | Phase 5 | Ruptures, surstock et réapprovisionnement (**F3, F4, F5**) | Terminée |
 | Phase 6 | Optimisation budgétaire PuLP / HiGHS (**F6**) | Terminée |
 | Phase 7 | Simulateur de scénarios (**F7**) | Terminée |
-| Phase 8 | Explication des décisions et comparaison des stratégies (**F8, F9**) | À faire |
+| Phase 8 | Explication des décisions et comparaison des stratégies (**F8, F9**) | Terminée |
 | Phase 9 | Interface Streamlit complète (10 pages) et intégration | À faire |
 | Phase 10 | Authentification Argon2, sessions et isolation multi-magasins | À faire |
 | Phase 11 | Documentation finale, démonstration et préparation hackathon | À faire |
@@ -100,4 +100,10 @@ La [note scientifique](docs/OPTIMIZATION_MODEL.md) détaille l’évaluation. Su
 
 Simulateur F7 à six types de scénario, trois situations et quatre stratégies F6. L’état initial est immuable. Les essais sur les 35 produits de stockguard_ai_test ont utilisé la série F2H-5BC9AA4F8F à 30 jours, un budget de 3 500 et les poids 40/35/25. Les sept expériences et vingt niveaux de sensibilité sont documentés dans [SIMULATION_MODEL.md](docs/SIMULATION_MODEL.md). Durée totale observée 16,056 s. B dépasse le budget dans E4, E5 et E6. En crise combinée C utilise 2 799,93 sur 2 800 et sert 69,59 % de la demande projetée. Ces résultats restent conditionnels au WAPE élevé de F2.
 
-121 tests réussis dont 34 nouveaux. Le parcours Streamlit de crise combinée avec sensibilité au budget a permis de sauvegarder puis de relire les 35 lignes de détail par situation et de réinitialiser les paramètres. Empreintes des onze tables de test hors simulations inchangées lors de ce parcours et des expériences F7. Intégrité des douze tables principales vérifiée. Phase 8 en attente.
+121 tests réussis dont 34 nouveaux. Le parcours Streamlit de crise combinée avec sensibilité au budget a permis de sauvegarder puis de relire les 35 lignes de détail par situation et de réinitialiser les paramètres. Empreintes des onze tables de test hors simulations inchangées lors de ce parcours et des expériences F7. Intégrité des douze tables principales vérifiée. Phase 8 validée ensuite.
+
+### Phase 8 — 19 décembre 2026
+
+F8 et F9 livrées avec les pages 08 et 09, exports, [méthodes F8](docs/EXPLAINABILITY_MODEL.md) et [expériences F9](docs/STRATEGY_COMPARISON.md). 40 plans réalisables sur 35 produits, dont dix résolutions P3 optimales. Service projeté normal à 3 500 de 82,63 % pour P3 contre 81,74 % pour P2. Sur les deux fenêtres historiques P3 reste en dessous puis à égalité avec P2.
+
+153 tests réussis en 134,95 s, dont 32 nouveaux. Parcours F1 à F9 sans UCI dans une transaction de test annulée, références récente et sans historique incluses. Pages vérifiées avec AppTest. Aucun changement de schéma. Phase 9 en attente d’autorisation.

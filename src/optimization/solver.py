@@ -21,7 +21,7 @@ class Solution:
     solve_seconds: float = 0.0
 
 
-def optimize(items, budget, options=Options(), timeout=30):
+def optimize(items, budget, options=Options(), timeout=30, *, force=None):
     start = perf_counter()
     solve_seconds = 0.0
     if type(budget) is not int or not 0 <= budget < 10**14 or not isfinite(timeout) or timeout <= 0:
@@ -34,11 +34,16 @@ def optimize(items, budget, options=Options(), timeout=30):
         return Solution(status, plan, perf_counter()-start, note, limits, blocked, solve_seconds)
 
     zero = {i.pid: 0 for i in items}
+    if force is not None and (not limits.get(force) or not budget):
+        return finish("Irréalisable", None, "Inclusion impossible avec ces bornes ou ce budget.")
     if not any(limits.values()):
         return finish("Aucun éligible", zero, "Aucun lot finançable dans les bornes F5 et fournisseur.")
     if not budget:
         return finish("Budget nul", zero, "Seul le plan sans achat est possible.")
     model, qty, spend, score, scales = build(items, limits, budget, options)
+
+    if force is not None:
+        model += qty[force] >= 1
 
     def evaluate(plan):
         return sum(float(x)*factor for i in items for x, factor in
@@ -59,12 +64,16 @@ def optimize(items, budget, options=Options(), timeout=30):
             return state, None
         candidate = zero | {pid: integer(x.value()) for pid, x in qty.items()}
         validate(items, candidate, budget)
+        if force is not None and not candidate[force]:
+            raise ValueError("Inclusion non respectée.")
         return state, candidate
 
     incumbent = None
     try:
         state, first = solve()
         if first is None:
+            if state == "Infeasible" and force is not None:
+                return finish("Irréalisable", None, "Inclusion forcée incompatible avec les contraintes.")
             if state == "Infeasible":
                 return finish("Irréalisable", None, "HiGHS signale une incompatibilité. Vérifier bornes et lots. "
                               "Le plan nul devrait rester admissible avec les contraintes standard.")

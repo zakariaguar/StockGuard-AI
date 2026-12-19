@@ -93,3 +93,18 @@ Exporter le détail en CSV ou enregistrer une simulation pour la consulter dans 
 .\.venv\Scripts\python.exe -m scripts.evaluate_phase7
 .\.venv\Scripts\python.exe -m pytest tests/test_phase7.py --mysql -v
 ```
+
+## F8 et F9 — Expliquer et comparer
+
+Dans un terminal PowerShell dédié, utiliser la démo F2H préparée sur la base de test. Le script d’évaluation impose lui-même cette base.
+
+```powershell
+$env:DB_NAME = "stockguard_ai_test"
+.\.venv\Scripts\python.exe -B -m pytest --mysql -q
+.\.venv\Scripts\python.exe -B -m scripts.evaluate_phase8
+.\.venv\Scripts\python.exe -B -m streamlit run app.py
+```
+
+Sur la page 08, choisir 20724, 30 jours, D, 3 500 et l’expérience Budget +10 %. Passer au niveau technique pour lire les preuves. Sur la page 09, comparer les trois politiques et H, puis choisir Backtesting et deux fenêtres. Prévoir plusieurs minutes pour le réentraînement. Les exports CSV et JSON restent locaux. Aucune commande passée.
+
+Lire [les règles F8](docs/EXPLAINABILITY_MODEL.md) et [le protocole, les résultats et la synthèse jury](docs/STRATEGY_COMPARISON.md). WAPE UCI de 85,01 %. Avantage prospectif conditionnel et aucune amélioration du service historique sur les deux fenêtres comparées aux règles simples.
