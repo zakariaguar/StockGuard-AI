@@ -4,11 +4,15 @@ import { useHealth } from "@/hooks/useHealth"
 
 export function Diagnostic() {
   const health = useHealth()
-  const connected = health.data?.status === "ok" && health.data.database === "connected"
+  const message = health.isPending ? "Vérification…"
+    : health.isSuccess ? "FastAPI et MySQL connectés"
+    : health.error.message === "database_error" ? "MySQL indisponible"
+    : health.error.message === "invalid_health_response" ? "Réponse de diagnostic invalide"
+    : "Connexion indisponible"
+
   return <section className="space-y-3">
     <h1 className="font-semibold">StockGuard AI · Diagnostic local</h1>
-    <p role="status">{health.isFetching ? "Vérification…" :
-      connected && !health.error ? "FastAPI et MySQL connectés" : "Connexion indisponible"}</p>
+    <p role="status">{message}</p>
     <Button disabled={health.isFetching} onClick={() => health.refetch()}>
       <RefreshCw size={16} /> Vérifier
     </Button>
