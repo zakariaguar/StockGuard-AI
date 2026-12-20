@@ -32,6 +32,9 @@ def overview(s, shop, h, rules):
         (Inventory, Inventory.updated_at))]
     rows, paths = analyze(s, sid, h, rules) if origin else ([], {})
     valid = [r for r in rows if r["run"]]
+    for row in valid:
+        row["demand"] = sum(day.demand for day in paths[row["sku"]])
+        row["below_safety"] = row["available"] < row["safety"]
     hist, future = {}, defaultdict(float)
     if origin:
         series = s.execute(select(Sale.sale_date, func.sum(Sale.quantity_sold)).join(Product, Product.id == Sale.product_id)
@@ -56,7 +59,15 @@ def overview(s, shop, h, rules):
                    at_risk=sum(r["risk"] != "Normal" for r in valid) if valid else None,
                    excess_count=sum(bool(r["excess"]) for r in valid) if valid else None,
                    order_count=sum(bool(q) for q in needs) if needs else None)
-    return dict(metrics=summary, count=len(catalog), value=value, origin=origin, updated=max(filter(None, updates), default=None),
+    # Independent flags: a shortage during the horizon may coexist with excess now.
+    summary.update(capital=sum(r["capital"] for r in valid) if valid else None,
+                   below_safety=sum(r["below_safety"] for r in valid) if valid else None,
+                   normal=sum(r["risk"] == "Normal" for r in valid) if valid else None,
+                   order_units=sum(needs) if needs else None)
+    urgency = {"Critique": 0, "Élevé": 1, "Faible": 2, "Normal": 3}
+    priority = sorted((r for r in valid if r["risk"] != "Normal" or r["order_qty"]),
+                      key=lambda r: (urgency[r["risk"]], -r["lost"], r["sku"]))
+    return dict(queue=[r["sku"] for r in priority], metrics=summary, count=len(catalog), value=value, origin=origin, updated=max(filter(None, updates), default=None),
                 rows=rows, valid=valid, hist=hist, future=dict(future), plan=plan)
 
 def portfolio(s, shop, request, kind):

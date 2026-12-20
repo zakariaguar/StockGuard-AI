@@ -1,10 +1,29 @@
 # Suivi de progression — StockGuard AI
 
-## Migration React et FastAPI — branche codex/react-migration
+## Phase 9.3 — Industrial Intelligence
 
-La sauvegarde locale `backup/streamlit-pre-react` (5052d7c) conserve le pilote non publié. Les sections antérieures décrivent les étapes historiques. Les instructions actives figurent dans le [guide de migration](docs/REACT_MIGRATION.md).
+Le [guide de conception et de validation](docs/INDUSTRIAL_INTELLIGENCE.md) présente les deux routes React, les huit visualisations, les sept scénarios, les limites scientifiques et la spécification des dix autres pages. La branche et le tag de sauvegarde ont été publiés avant les changements. Les moteurs Python, le schéma et la configuration MySQL restent inchangés. Pas de phase 10.
 
-Le client React se limite au diagnostic. Les moteurs F1 à F9 sont disponibles via 31 opérations sur 27 chemins OpenAPI. Le build TypeScript/Vite et deux appels de santé depuis Chrome vers FastAPI et MySQL de test ont réussi. Les 177 tests passent en bloquant les imports Streamlit et Plotly. Starlette avertit que le transport HTTPX actuel du client de test sera à remplacer. Les empreintes des 12 tables principales n'ont pas changé et les ventes concordent avec le Parquet UCI.
+181 tests Python, dont les 177 existants, et sept tests Node réussis. Chrome a vérifié la démo en français et anglais, le chargement, les filtres, le scénario E6, la sensibilité, la comparaison et la récupération après coupure. Le build signale la taille du module ECharts différé. Le client est réservé à un usage local. Les pages supplémentaires attendent validation.
+
+### Part des langages
+
+Comparaison au point d’entrée `d2d60bd`. Les lignes non vides et les octets UTF-8 avec fins de ligne LF sont comptés dans les sources suivies Python, SQL, TS, TSX, JS, MJS, JSX, HTML, CSS et SVG. Documentation, PNG, JSON, dépendances, données et builds exclus. Le périmètre hors tests retire aussi `scripts/check_react.py`. TypeScript inclut TSX.
+
+| Mesure | Python avant | Python 9.3 | TypeScript avant | TypeScript 9.3 |
+|---|---:|---:|---:|---:|
+| Lignes avec tests | 94,31 % | 82,75 % | 1,55 % | 9,68 % |
+| Lignes hors tests | 92,99 % | 78,43 % | 2,03 % | 12,61 % |
+| Octets avec tests | 94,33 % | 79,31 % | 1,26 % | 12,45 % |
+| Octets hors tests | 93,06 % | 74,30 % | 1,65 % | 16,03 % |
+
+**Le seuil de 90 % de Python n’est plus atteint.** Sur 8 944 lignes, 7 401 relèvent de Python, 866 de TypeScript, 323 de CSS, 277 de SQL, 62 de MJS, 10 de HTML et 5 de SVG. Les algorithmes restent en Python. Cette mesure locale diffère des statistiques de GitHub.
+
+## Historique de migration React et FastAPI avant 9.3
+
+La sauvegarde `backup/streamlit-pre-react` (5052d7c) conserve le pilote historique. Les sections antérieures décrivent les étapes historiques. Les instructions actives figurent dans le [guide de migration](docs/REACT_MIGRATION.md).
+
+Le client React se limitait alors au diagnostic. Les moteurs F1 à F9 sont disponibles via 31 opérations sur 27 chemins OpenAPI. Le build TypeScript/Vite et deux appels de santé depuis Chrome vers FastAPI et MySQL de test ont réussi. Les 177 tests passent en bloquant les imports Streamlit et Plotly. Starlette avertit que le transport HTTPX actuel du client de test sera à remplacer. Les empreintes des 12 tables principales n'ont pas changé et les ventes concordent avec le Parquet UCI.
 
 Mesure par extension sur les sources Python, SQL, CSS, SVG, HTML, JS, TS et TSX suivies. Les fichiers de verrouillage, dépendances, configurations JSON, documentation, données et builds générés sont exclus. Le code embarqué reste attribué au fichier hôte.
 

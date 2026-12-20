@@ -1,17 +1,21 @@
 import { createRoot } from "react-dom/client"
-import { createBrowserRouter, RouterProvider } from "react-router-dom"
+import { createBrowserRouter, RouterProvider, Navigate } from "react-router-dom"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { lazy, Suspense } from "react"
 import { Root } from "@/layouts/Root"
-import { Diagnostic } from "@/pages/Diagnostic"
+import { Loading } from "@/components/Controls"
 import "./index.css"
 
-const client = new QueryClient()
-const router = createBrowserRouter([{
-  path: "/",
-  element: <Root />,
-  children: [{ index: true, element: <Diagnostic /> }],
-}])
-
+const Dashboard=lazy(()=>import("./pages/Dashboard"))
+const Studio=lazy(()=>import("./pages/Studio"))
+const client=new QueryClient({defaultOptions:{queries:{
+  staleTime:60000, retry:1, refetchOnWindowFocus:false, networkMode:"always"
+}}})
+const router=createBrowserRouter([{path:"/",element:<Root/>,children:[
+  {index:true,element:<Suspense fallback={<Loading/>}><Dashboard/></Suspense>},
+  {path:"simulation",element:<Suspense fallback={<Loading/>}><Studio/></Suspense>},
+  {path:"*",element:<Navigate to="/" replace/>}
+]}])
 createRoot(document.getElementById("root")!).render(
-  <QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>
+  <QueryClientProvider client={client}><RouterProvider router={router}/></QueryClientProvider>
 )

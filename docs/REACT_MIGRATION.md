@@ -1,6 +1,6 @@
 # Migration locale React et FastAPI
 
-Cette branche contient une API fonctionnelle et un client de diagnostic. Les pages métier React attendent le prochain cahier des charges. Les illustrations, les descriptions Streamlit du guide utilisateur et les comptes rendus des phases 1 à 9 représentent la version historique. Le tag local `backup/streamlit-pre-react` conserve également les travaux du pilote. Pour les inspecter sans changer de branche, utiliser `git show backup/streamlit-pre-react:app.py`. Pour repartir du point de sauvegarde sur une autre branche une fois le répertoire propre, utiliser `git switch -c codex/restore-pilot backup/streamlit-pre-react` et les dépendances Python de cette version dans un environnement distinct.
+Cette branche expose une API fonctionnelle, un tableau de bord et un simulateur. Voir la [conception, les captures et la validation Chrome](INDUSTRIAL_INTELLIGENCE.md). Les illustrations, les descriptions Streamlit du guide utilisateur et les comptes rendus des phases 1 à 9 représentent la version historique. Le tag publié `backup/streamlit-pre-react` conserve également les travaux du pilote. Pour les inspecter sans changer de branche, utiliser `git show backup/streamlit-pre-react:app.py`. Pour repartir du point de sauvegarde sur une autre branche une fois le répertoire propre, utiliser `git switch -c codex/restore-pilot backup/streamlit-pre-react` et les dépendances Python de cette version dans un environnement distinct.
 
 ## Démarrage
 
@@ -19,7 +19,7 @@ Dans un deuxième terminal à la racine
 npm.cmd --prefix frontend run dev
 ```
 
-Ouvrir [le diagnostic](http://127.0.0.1:5173/) puis [les contrats OpenAPI](http://127.0.0.1:8000/docs). Le bouton Vérifier relit la santé du serveur et contrôle que la base répond pour le magasin configuré. Pour compiler le client, utiliser `npm.cmd --prefix frontend run build`. Pour les tests d'intégration, suivre les prérequis UCI du README puis exécuter `.\.venv\Scripts\python.exe -B -m pytest --mysql -q`. Les tests écrivent dans stockguard_ai_test, notamment pour vérifier l’import idempotent. Les tests API utilisent une transaction annulée ou SQLite en mémoire.
+Ouvrir [le tableau de bord](http://127.0.0.1:5173/) puis [les contrats OpenAPI](http://127.0.0.1:8000/docs). Le bouton d’état de connexion relit la santé du serveur et contrôle que la base répond pour le magasin configuré. Pour compiler le client, utiliser `npm.cmd --prefix frontend run build`. Pour les tests d'intégration, suivre les prérequis UCI du README puis exécuter `.\.venv\Scripts\python.exe -B -m pytest --mysql -q`. Les tests écrivent dans stockguard_ai_test, notamment pour vérifier l’import idempotent. Les tests API utilisent une transaction annulée ou SQLite en mémoire.
 
 ## Frontières
 

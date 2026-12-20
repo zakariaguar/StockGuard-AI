@@ -21,6 +21,7 @@ from src.optimization import service as plans
 from src.preprocessing import (IMPORT_SCHEMAS, commit_import_to_mysql, generate_empty_template_csv_bytes,
                                read_tabular_file, validate_and_clean_dataframe, load_demo_uci_into_mysql)
 from src.simulation import service as simulations
+from src.simulation.scenario import EXPERIMENTS
 from src.utils import config
 from . import schemas as dto
 from .output import output
@@ -110,7 +111,7 @@ def health(ctx: Ctx):
 @api.get("/settings")
 def settings(ctx: Ctx):
     shop = ctx[1]
-    return dict(name=shop.name, currency=shop.currency, timezone=shop.timezone,
+    return dict(presets={k: vars(v) for k, v in EXPERIMENTS.items()}, name=shop.name, currency=shop.currency, timezone=shop.timezone,
                 demo=shop.is_demo, default_overstock_days=shop.default_overstock_days,
                 defaults=dto.Settings(), languages=["fr", "en"])
 

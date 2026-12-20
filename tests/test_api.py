@@ -166,3 +166,27 @@ def test_api_validation(client):
     assert client.post("/simulation", json={"scenario":{"delay":-1}}).status_code == 422
     assert client.post("/optimization", json={"weights":[100,100,100]}).status_code == 422
     assert client.post("/imports/demo").status_code == 403
+
+
+@pytest.mark.parametrize("days", [7,14,30])
+def test_decision_data(client, days):
+    dashboard = client.get(f"/dashboard?horizon={days}").json()
+    rows = dashboard["valid"]
+    metrics = dashboard["metrics"]
+    assert sum(float(r["demand"]) for r in rows) == pytest.approx(metrics["demand"])
+    assert float(metrics["capital"]) == pytest.approx(sum(float(r["capital"]) for r in rows))
+    assert metrics["below_safety"] == sum(r["available"] < r["safety"] for r in rows)
+    assert metrics["normal"] + metrics["at_risk"] == len(rows)
+    assert set(dashboard["queue"]) == {r["sku"] for r in rows if r["risk"] != "Normal" or r["order_qty"]}
+    assert metrics["order_units"] == sum(r["order_qty"] or 0 for r in rows)
+
+
+def test_scenario_presets(client):
+    presets = client.get("/settings").json()["presets"]
+    assert len(presets) == 7
+    before = client.get("/simulation").json()
+    result = client.post("/simulation", json={"scenario":presets["E6"], "factors":["budget"]}).json()
+    assert result["sensitivity"]["budget"]
+    assert not result["B"]["feasible"] and result["C"]["feasible"]
+    assert result["gaps"]["C-B"]["service"]["points"] < 0
+    assert before == client.get("/simulation").json()

@@ -4,7 +4,7 @@
 
 ## Version de migration
 
-Le nouveau client React expose uniquement un diagnostic de connexion. Les neuf fonctions sont accessibles par FastAPI. Les captures et guides Streamlit concernent le tag local `backup/streamlit-pre-react`. Aucun contrôle d'accès utilisateur n'est actif. Garder les serveurs sur 127.0.0.1.
+Le [tableau de bord et le simulateur Industrial Intelligence](docs/INDUSTRIAL_INTELLIGENCE.md) sont accessibles en français et en anglais. Les autres pages restent au stade de la conception. Les neuf moteurs sont disponibles par FastAPI. Les anciennes captures et les guides Streamlit concernent le tag publié `backup/streamlit-pre-react`. Aucun contrôle d'accès utilisateur n'est actif. Garder les serveurs sur 127.0.0.1.
 
 [Installation, lancement et contrats REST](docs/REACT_MIGRATION.md)
 
