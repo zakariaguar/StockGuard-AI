@@ -88,6 +88,9 @@
   .archive {max-width:100%}
 }
 
+.scope select {width:100%;max-width:100%}
+.scope select[multiple] {min-height:110px}
+.scope .field {grid-template-columns:minmax(0,1fr)}
 .preferences fieldset {min-width:0;border:none;padding:0;margin:0}
 .preferences .panel {align-content:start}
 .preferences .pair {min-width:0}

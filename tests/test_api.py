@@ -121,6 +121,11 @@ def test_guided_upload(client, workspace):
     assert saved.json()["inserted_count"] == 1
     with sf() as s:
         assert list(s.scalars(select(db.Product.store_id).where(db.Product.sku=="LOCALUX"))) == [empty]
+    for day, expected in [("2025-01-08", "2025-01-08"), ("2025-01-12", "2025-01-12"), ("", "2025-01-12")]:
+        counts = {"file": ("count.csv", f"sku,quantity_on_hand,last_counted_at\nLOCALUX,5,{day}\n".encode())}
+        digest = client.post("/imports/inventory", files=counts).json()["digest"]
+        assert client.post("/imports/inventory?confirm_digest="+digest, files=counts).status_code == 200
+        assert client.get("/inventory").json()["rows"][0]["last_counted_at"].startswith(expected)
     bad = client.post(url,files={"file":("invalid.csv",b"sku\nA\n")}).json()
     assert not bad["ready"] and bad["report"]["missing_columns"]
 

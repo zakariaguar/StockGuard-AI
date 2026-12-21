@@ -28,14 +28,14 @@ function useFields(){
   }
   const cols=(fields:string[])=>fields.map(k=>[k,label(k),(r:Row)=>value(k,r[k])] as [string,string,(r:Row)=>string])
   function issue(s:string){
-    if(!en)return s
+    if(!en)return s.replace(/^(Unknown datetime|Date parsing|Unable to parse|could not convert|invalid literal).*$/i,"Valeur ou date illisible. Vérifiez le format.")
     return s.replace("Colonnes obligatoires manquantes","Missing required columns").replace(" et "," and ")
       .replace("sont obligatoires","are required").replace("est obligatoire","is required")
       .replace("valeur entière manquante","missing integer").replace("valeur entière attendue, reçu","expected integer, got")
       .replace("valeur numérique","numeric value").replace("manquante","missing").replace("attendue, reçu","expected, got")
       .replace("valeur hors plage","value outside range").replace("booléen invalide","invalid boolean")
       .replace("ne peut pas être inférieur à","cannot be lower than").replace("doit être postérieure ou égale à","must be on or after")
-      .replace("Statut commande invalide","Invalid order status")
+      .replace("date manquante","missing date").replace("Statut commande invalide","Invalid order status")
   }
   return {names,label,value,cols,issue}
 }
@@ -68,6 +68,7 @@ function Importer(){
     <div className="stack"><Panel title={t("Importer dans","Import into")+" · "+shop.name} tools={<a className="btn" href={"/api/v1/templates/"+key} download><Download size={15}/>{t("Modèle CSV","CSV template")}</a>}>
       {shop.demo&&<div className="notice">{t("Magasin UCI · Aperçu uniquement. Les fichiers personnels sont réservés aux magasins hors démo.","UCI store · Preview only. Personal files can only be saved outside the demo.")}</div>}
       <Field label={t("Type de données","Data type")}><select disabled={pending} value={kind} onChange={e=>{pick(+e.target.value);reset()}}>{names.slice(0,5).map((x,i)=><option key={x} value={i}>{x}</option>)}</select></Field>
+      {key==="inventory"&&<p>{t("Indiquez la date réelle de comptage dans last_counted_at (AAAA-MM-JJ). Les projections exigent la même date que la dernière vente.","Enter the actual count date in last_counted_at (YYYY-MM-DD). Projections require it to match the last sale date.")}</p>}
       <label className="dropzone"><UploadCloud className="blue" size={30}/><b>{file?.name||t("Déposez un fichier ou cliquez pour parcourir","Drop a file or click to browse")}</b>
         <small>CSV · Excel (.xlsx) · 20 MB</small><input key={key} type="file" accept=".csv,.xlsx" disabled={pending} onChange={e=>reset(e.target.files?.[0])}/></label>
       <div className="row wrap"><small>{t("Les doublons conservent la première ligne valide.","The first valid row is kept for duplicates.")}</small>

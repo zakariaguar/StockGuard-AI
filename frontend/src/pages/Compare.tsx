@@ -12,6 +12,7 @@ function Comparison({r}:{r:Row}){
   const [metric,set]=useState(0),[idx,window]=useState(0)
   const dates=Object.keys(r.results),date=dates[idx]||dates[0]
   const totals:Row[]=r.totals.filter((x:Row)=>x.origin===date)
+  if(!r.gaps?.[date])return <p role="alert">{t("Redémarrez FastAPI pour charger les écarts.","Restart FastAPI to load comparison data.")}</p>
   const gaps=r.gaps[date]
   const labels=t("Service|Marge estimée|Dépenses|Ruptures|Surstock|Unités commandées|Servi|Non servi|Capital","Fill rate|Estimated margin|Spend|Stockouts|Excess SKUs|Ordered units|Served|Unmet|Capital").split("|")
   const keys=["service","margin","spent","empty","surplus","qty","sales","lost","capital"]

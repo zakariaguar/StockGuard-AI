@@ -1,6 +1,6 @@
 # Migration locale React et FastAPI
 
-Cette branche expose une API fonctionnelle, un tableau de bord et un simulateur. Voir la [conception, les captures et la validation Chrome](INDUSTRIAL_INTELLIGENCE.md). Les illustrations, les descriptions Streamlit du guide utilisateur et les comptes rendus des phases 1 à 9 représentent la version historique. Le tag publié `backup/streamlit-pre-react` conserve également les travaux du pilote. Pour les inspecter sans changer de branche, utiliser `git show backup/streamlit-pre-react:app.py`. Pour repartir du point de sauvegarde sur une autre branche une fois le répertoire propre, utiliser `git switch -c codex/restore-pilot backup/streamlit-pre-react` et les dépendances Python de cette version dans un environnement distinct.
+Cette branche relie les douze routes React à FastAPI. Voir la [conception, les captures et la validation Chrome](INDUSTRIAL_INTELLIGENCE.md). Les illustrations, les descriptions Streamlit du guide utilisateur et les comptes rendus des phases 1 à 9 représentent la version historique. Le tag publié `backup/streamlit-pre-react` conserve également les travaux du pilote. Pour les inspecter sans changer de branche, utiliser `git show backup/streamlit-pre-react:app.py`. Pour repartir du point de sauvegarde sur une autre branche une fois le répertoire propre, utiliser `git switch -c codex/restore-pilot backup/streamlit-pre-react` et les dépendances Python de cette version dans un environnement distinct.
 
 ## Démarrage
 
@@ -33,15 +33,61 @@ Ouvrir [le tableau de bord](http://127.0.0.1:5173/) puis [les contrats OpenAPI](
 
 | Usage | Routes et effets |
 |---|---|
-| État | GET /health, /settings, /translations. POST /settings/validate pour les préférences de session |
+| État | GET /health, /settings, /translations. POST /settings/validate pour les préférences locales par magasin |
 | Synthèse | GET /dashboard?horizon=30 ou POST /dashboard avec les seuils |
 | Catalogue | GET /products, /suppliers, /sales, /inventory, /purchase-orders, /imports, /forecasts, /alerts. Pagination par offset et limit, indicateur has_more, filtre sku pour les ressources produit. format=csv exporte la fenêtre demandée |
-| F1 | GET /templates/{kind}. POST /imports/{kind} en multipart avec champ file, CSV ou XLSX jusqu’à 20 Mo. Types products, suppliers, sales, inventory et purchase_orders. Prévisualiser, puis soumettre de nouveau le même fichier avec confirm_digest pour écrire hors démo. Le condensat lie fichier et périmètre et ne sert pas d’autorisation. POST /imports/demo?confirm=true recharge exclusivement le magasin de démo |
+| F1 | GET /templates/{kind}. POST /imports/{kind} en multipart avec champ file, CSV ou XLSX jusqu’à 20 Mo. Types products, suppliers, sales, inventory et purchase_orders. Le modèle inventory accepte la date facultative last_counted_at. GET /inventory expose aussi available. Prévisualiser, puis soumettre de nouveau le même fichier avec confirm_digest pour écrire hors démo. Le condensat lie fichier et périmètre et ne sert pas d’autorisation. POST /imports/demo?confirm=true recharge exclusivement le magasin de démo |
 | F2 | POST /forecasts avec confirm=true dans le JSON pour calculer **et enregistrer** les trois horizons, skus facultatif. GET /forecasts/series avec sku, horizon et run_id facultatif pour les observations, les totaux et le CSV. GET /forecasts pour les lignes archivées |
-| F3 à F5 | POST /stockouts, /overstock, /replenishment avec {} ou seuils et filtres. Calcul commun et détail des trajectoires. record_alerts=true écrit uniquement les alertes des références retenues. POST /alerts/{alert_id}/resolve clôture une alerte ouverte |
+| F3 à F5 | POST /stockouts, /overstock, /replenishment avec {} ou seuils et filtres. Calcul commun, détail des trajectoires, moyenne quotidienne, urgence et agrégats summary. record_alerts=true écrit uniquement les alertes des références retenues. POST /alerts/{alert_id}/resolve clôture une alerte ouverte |
 | F6 | POST /optimization avec budget en unités monétaires, strategy et horizon. persist=true pour archiver le résultat calculé. GET /optimization et /optimization/{run_id} |
 | F7 | POST /simulation avec paramètres du plan, scenario et factors. Pour la crise, scenario contient demand=30, delay=5, budget=-20 et cost=15. save_as ajoute une archive nommée. GET /simulation et /simulation/{key} |
 | F8 | POST /explainability avec sku et paramètres du plan, résultat JSON incluant le détail technique |
-| F9 | POST /comparison pour les quatre méthodes, backtest=true pour la simulation historique, count de 1 à 3. En projection, shock vaut 0 ou 30. Résultats JSON, export format=csv avec section=totals ou rows |
+| F9 | POST /comparison pour les quatre méthodes, backtest=true pour la simulation historique, count de 1 à 3. En projection, shock vaut 0 ou 30. Résultats JSON avec référence et écarts gaps par fenêtre, export format=csv avec section=totals ou rows |
 
 Les calculs F3 à F7 acceptent également format=csv en paramètre de requête. Le client doit réutiliser le résultat reçu pour éviter de rejouer involontairement un calcul avec écriture. La disponibilité des prévisions dépend du magasin et des exécutions F2H. Les ventes, les paramètres simulés et les limites scientifiques demeurent documentés dans les notes de chaque phase.
+
+## Parcours React de la phase 9.4
+
+Démarrer les serveurs comme indiqué plus haut. Relancer FastAPI après mise à jour du code si le serveur a été lancé sans rechargement automatique. La navigation latérale donne accès aux douze pages. La cloche ouvre les 50 dernières alertes et donne accès au journal complet.
+
+| Écran | Chemin depuis le port 5173 | Action et garde-fou |
+|---|---|---|
+| Tableau de bord | `/` | Choisir l’horizon, filtrer et ouvrir une décision. Les projections dépendent des séries F2H disponibles. |
+| Données et catalogue | `/data` | Sept onglets. Télécharger le modèle CSV, déposer un CSV ou XLSX, contrôler l’aperçu et les erreurs, confirmer les lignes valides. Aucun éditeur de fiche ou de suppression. |
+| Prévisions | `/forecasts` | Parcourir les exécutions par SKU. Lancer un calcul sur un produit ou le catalogue après confirmation. Chaque calcul enregistre 7, 14 et 30 jours. |
+| Ruptures | `/stockouts` | Lire la matrice des soldes quotidiens, ouvrir les réceptions et le seuil de sécurité par SKU. Les risques sont estimés. |
+| Surstock | `/overstock` | Examiner couverture, cible, quantité excédentaire et capital au coût d’achat. Une demande nulle ne produit pas de couverture finie. |
+| Réapprovisionnement | `/replenishment` | Filtrer le calendrier par fournisseur, urgence ou date. Le détail renvoie vers les prévisions et le budget. |
+| Budget | `/optimization` | Configurer les objectifs A à D, le budget, les poids, les priorités et la réserve. Lire le statut HiGHS avant d’interpréter le plan. Archivage facultatif. |
+| Simulateur | `/simulation` | Sélectionner un scénario, sa portée et les effets du retard. Une fenêtre en jours limite le choc de demande. Le budget reste global. Saisir un nom pour archiver. |
+| Explicabilité | `/explainability` | Recalculer une décision sur les données courantes et tester un changement isolé. Un plan archivé peut différer si le contexte a évolué. |
+| Stratégies | `/comparison` | Choisir projection ou rejeu historique. Comparer P1, P2, P3 et H au sein de la même fenêtre. Les écarts prennent la première méthode sélectionnée comme référence. |
+| Centre d’alertes | `/alerts` | Enregistrer les constats du magasin après confirmation. Explorer les alertes ouvertes et résolues. Résoudre une alerte ne change ni les stocks ni les propositions. |
+| Paramètres | `/settings` | Lire les informations du magasin, ajuster l’affichage, l’horizon, les seuils et les poids. Valider puis appliquer. |
+
+### Utiliser ses propres données
+
+Un magasin hors démo doit déjà exister. Dans le terminal de l’API, définir `$env:STOCKGUARD_LOCAL_STORE` avec son code, démarrer le serveur et recharger l’application. Contrôler le magasin affiché avant tout enregistrement. Ne jamais charger les fichiers UCI dans ce magasin. Leur chargement intégré exige la démo dédiée. Les fichiers personnels sont limités à l’aperçu dans la démo. Les essais Chrome hors démo utilisent des données temporaires de test indépendantes d’UCI.
+
+Importer les fournisseurs avant les produits qui les référencent, puis les ventes, le stock et les éventuelles commandes en cours. La colonne facultative `last_counted_at` du fichier de stock reçoit la date réelle du comptage au format AAAA-MM-JJ. Sans date, une création utilise la date du serveur et une mise à jour conserve le comptage précédent. Hors démo, les calculs F3 à F9 exigent un comptage aligné sur la dernière vente et des prévisions à jour. En cas de décalage, vérifier les données à la source. Le journal des imports liste les lots réellement enregistrés.
+
+### Interpréter les résultats
+
+- Le modèle est sélectionné sur la validation. L’archive des séries fournit les métriques de test du modèle choisi. Les trois modèles sont comparés après entraînement ou sur vérification de la dernière série si F8 peut en reproduire les conditions. Un historique court limite les métriques disponibles. Le WAPE peut être élevé ou indéfini. Les ventes observées peuvent être inférieures à la demande.
+- Les tableaux filtrés se téléchargent en CSV. Les réponses complètes des calculs peuvent être exportées en JSON quand le bouton est proposé. Ces actions réutilisent le résultat reçu. Une archive F6 ou F7 est en lecture seule.
+- Sur F3 à F5 les totaux et l’enregistrement explicite des alertes concernent tout le magasin. Les filtres visuels s’appliquent aux graphiques et au tableau. La recherche affine le tableau et son export. Le moteur fournit les niveaux Critique, Élevé, Faible, Normal et Indisponible. Aucune nouvelle gravité n’est déduite dans React.
+- Les écarts F9 sont calculés en Python par rapport à la valeur absolue de la référence. Une base nulle ne donne pas d’écart relatif. Un écart de taux de service se lit en points de pourcentage. Les résultats restent des simulations.
+- Les préférences d’affichage sont locales. Les règles validées sont stockées dans le navigateur sous une clé séparée par base et magasin puis revalidées au chargement. En cas de stockage indisponible elles restent en mémoire. Les seuils concernent le tableau de bord et F2 à F5. Les calculs F6 à F9 gardent leur politique de stock standard et utilisent les poids de l’objectif équilibré. Aucun compte utilisateur.
+
+### Vérifier les interfaces
+
+Après compilation et préparation de la démo F2H sur la base de test, depuis la racine sous Windows avec Chrome installé, exécuter les commandes suivantes séparément.
+
+```powershell
+npm.cmd --prefix frontend test
+npm.cmd --prefix frontend run build
+.\.venv\Scripts\python.exe -B -m scripts.check_business
+.\.venv\Scripts\python.exe -B -m scripts.check_business .\captures I
+```
+
+Le premier parcours ouvre les dix pages sur une instance locale temporaire servant le build et FastAPI. Le second vérifie un magasin hors démo, l’import, l’entraînement F2, le calendrier et le simulateur. Les transactions sont annulées sur `stockguard_ai_test`. Le pilote utilise un profil Chrome éphémère. Pour enregistrer les captures des dix pages, passer un dossier de sortie suivi de `ABCD` à la place de `I`. Les captures restent locales. Pour le contrôle complémentaire de la page d’accueil et de F7 avec Vite, avec les ports 5173 et 8000 libres, exécuter `.\.venv\Scripts\python.exe -B -m scripts.check_react`.

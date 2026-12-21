@@ -18,6 +18,16 @@ F6 distingue le statut HiGHS, le plan, ses exclusions et son archive. F8 expliqu
 
 Les douze liens sont actifs. Journal, filtres, cloche, détail et résolution sur confirmation. Les niveaux correspondent au moteur, dont Faible et non Modéré. Les préférences métier validées par FastAPI sont conservées dans le navigateur avec une clé propre à la base et au magasin. Build et 32 tests API réussis. Chrome a vérifié le journal, la résolution, les deux langues et thèmes et la persistance après rechargement sur la base de test.
 
+### Bilan de validation 9.4
+
+Les quatre blocs sont intégrés sur `codex/react-migration` à partir de `f061574`. Le [guide local](docs/REACT_MIGRATION.md) décrit les douze routes, les contrats et les commandes de démarrage. Le pilote historique reste accessible par le tag `backup/streamlit-pre-react`. Pas de fusion ni de démarrage de la phase 10.
+
+- 185 tests Python réussis avec MySQL de test et SQLite. Sept tests Node réussis. TypeScript et build Vite réussis. Avertissements de dépréciation du client HTTP de test Starlette et de taille du module ECharts différé. Aucune dépendance ajoutée.
+- Chrome sur le build isolé et FastAPI. Dix pages contrôlées en français et en anglais avec les deux thèmes, en 1366 × 768, plus 1920 × 1080 et 390 × 844 en anglais clair. Vérification des téléchargements, décisions, historiques, erreurs d’import, changements de thème sans requête métier, alertes et préférences. Le parcours existant du tableau de bord et du simulateur a été rejoué sur le serveur de test isolé, y compris perte de connexion et reprise.
+- Dans un magasin temporaire hors démo, le pilote Chrome importe un produit de test, 140 jours de ventes et un comptage daté. Il lance un entraînement avec 51 lignes de prévision, ouvre le calendrier F5 et exécute F7 sur la catégorie importée. Les artefacts du test sont temporaires. La date de comptage facultative utilise le champ existant. Les contrôles F7 rendent accessibles les périmètres et les deux types de retard.
+- Les 12 empreintes des tables principales sont inchangées. L’empreinte agrégée SHA-256 tronquée sur les lignes triées par identifiant est `c124233269a69fca876c` avant et après. Les 19 630 ventes des 35 produits concordent avec le Parquet UCI. Seule la base de test reçoit les écritures des essais MySQL.
+- Mesure locale entre le commit initial et la livraison. Fichiers suivis de code Python, TypeScript et TSX, JavaScript et MJS, CSS, HTML, SVG et SQL, fins de ligne LF, lignes non vides y compris commentaires. Python passe de 7 471 sur 9 166 lignes (81,51 %) à 7 835 sur 10 555 (74,23 %). TypeScript et TSX passent de 10,39 % à 17,81 %. Hors répertoires de tests et pilotes Chrome, Python passe de 76,73 % à 67,09 %. En octets avec tests, Python passe de 78,24 % à 66,70 %. Le seuil de 90 % n’est pas atteint. Le calcul scientifique reste en Python.
+
 ## Phase 9.3 — Industrial Intelligence
 
 Le [guide de conception et de validation](docs/INDUSTRIAL_INTELLIGENCE.md) présente les deux routes React, les huit visualisations, les sept scénarios, les limites scientifiques et la spécification des dix autres pages. La branche et le tag de sauvegarde ont été publiés avant les changements. Les moteurs Python, le schéma et la configuration MySQL restent inchangés. Pas de phase 10.

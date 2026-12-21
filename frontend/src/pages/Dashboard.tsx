@@ -142,7 +142,7 @@ export default function Dashboard(){
         <button aria-label={t("Actualiser","Refresh")} className="icon" disabled={q.isFetching} onClick={()=>q.refetch()}><RefreshCw size={15}/></button>
         <Period value={h} change={setH}/><Link className="btn primary" to="/simulation"><SlidersHorizontal size={16}/>{t("Simuler","Simulate")}</Link>
       </div></div>
-    {q.isPending?<Loading/>:q.isError||!d?<Failure retry={q.refetch}/>:!d.count?<div className="empty">{t("Catalogue vide. Importer les produits et les ventes via l’API.","Empty catalogue. Import products and sales via the API.")}</div>:
+    {q.isPending?<Loading/>:q.isError||!d?<Failure retry={q.refetch}/>:!d.count?<div className="empty"><Link className="btn" to="/data">{t("Catalogue vide · Importer vos données","Empty catalogue · Import your data")}</Link></div>:
     <><Band data={d}/>{d.valid.length<d.count&&<div className="notice">{t("Projections partielles. Vérifier les stocks et les prévisions F2H.","Incomplete projections. Check counts and F2H forecasts.")}</div>}
       <Inventory data={d} key={h+":"+q.dataUpdatedAt}/></>}
   </div>

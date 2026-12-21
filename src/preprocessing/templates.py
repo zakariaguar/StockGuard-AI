@@ -54,7 +54,7 @@ IMPORT_SCHEMAS: dict[str, ImportSchema] = {
         label_fr="Stocks",
         template_filename="stocks_template.csv",
         required_columns=("sku", "quantity_on_hand"),
-        optional_columns=("quantity_reserved", "storage_capacity"),
+        optional_columns=("quantity_reserved", "storage_capacity", "last_counted_at"),
         unique_key_columns=("sku",),
     ),
     "suppliers": ImportSchema(

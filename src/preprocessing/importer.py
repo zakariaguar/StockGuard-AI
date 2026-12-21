@@ -259,6 +259,8 @@ def _clean_single_row(row: pd.Series, import_type: str) -> dict[str, Any]:
         return {
             "sku": sku,
             "quantity_on_hand": _parse_int(row["quantity_on_hand"], min_val=0),
+            "last_counted_at": _parse_date(row["last_counted_at"])
+            if not _is_blank(row.get("last_counted_at")) else None,
             "quantity_reserved": _parse_int(row.get("quantity_reserved"), min_val=0)
             if not _is_blank(row.get("quantity_reserved"))
             else 0,
@@ -488,9 +490,12 @@ def _upsert_inventory(session: Session, store_id: int, df: pd.DataFrame, is_demo
             raise ValueError(f"Produit '{sku}' introuvable dans ce magasin pour la mise à jour du stock.")
         pid = products[sku]
         demo_flag = bool(row.get("is_demo_generated", is_demo))
+        counted = row.get("last_counted_at")
         cap = None if pd.isna(row.get("storage_capacity")) else int(row["storage_capacity"])
         if pid in existing:
             inv = existing[pid]
+            if not _is_blank(counted):
+                inv.last_counted_at = pd.Timestamp(counted).to_pydatetime()
             inv.quantity_on_hand = int(row["quantity_on_hand"])
             inv.quantity_reserved = int(row["quantity_reserved"])
             inv.storage_capacity = cap
@@ -503,6 +508,7 @@ def _upsert_inventory(session: Session, store_id: int, df: pd.DataFrame, is_demo
                 quantity_on_hand=int(row["quantity_on_hand"]),
                 quantity_reserved=int(row["quantity_reserved"]),
                 storage_capacity=cap,
+                last_counted_at=None if _is_blank(counted) else pd.Timestamp(counted).to_pydatetime(),
                 is_demo_generated=demo_flag,
             )
             session.add(inv)

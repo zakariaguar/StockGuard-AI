@@ -1,1 +1,1 @@
-sku,quantity_on_hand,quantity_reserved,storage_capacity
+sku,quantity_on_hand,quantity_reserved,storage_capacity,last_counted_at

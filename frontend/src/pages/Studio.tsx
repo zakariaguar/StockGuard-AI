@@ -9,7 +9,7 @@ import { request } from "@/services/api"
 import { cases, factors, type Factor, type Shock, type Simulation } from "@/lib/domain"
 import { Strategies } from "@/components/Insights"
 import { Period } from "@/components/Controls"
-import { Export } from "@/components/Business"
+import { Export, useList, Field, QueryState } from "@/components/Business"
 import { Archive } from "@/components/Planner"
 import { Button } from "@/components/ui/button"
 
@@ -115,6 +115,10 @@ export default function Studio(){
   const [strategy,choose]=useState("D")
   const [weights,adjust]=useState(shop.defaults.weights)
   const [sensitivity,setSensitivity]=useState<Factor[]>([])
+  const [scope,setScope]=useState("all"),[expanded,expand]=useState(false)
+  const items=useList(scope==="supplier"?"suppliers":"products",expanded&&scope!=="all")
+  const days=Array.from({length:h},(_,i)=>i+1)
+  function patch(values:Partial<Shock>){edit(true);setShock({...shock,...values})}
   const [custom,edit]=useState(false)
   const payload=JSON.stringify({horizon:h,budget:amount,strategy,weights:strategy==="D"?weights:shop.defaults.weights,scenario:shock,factors:sensitivity,save_as:saveAs.trim()||null})
   const q=useMutation({networkMode:"always",mutationFn:(body:string)=>request<Simulation>("/simulation",{
@@ -124,10 +128,10 @@ export default function Studio(){
   const invalid=strategy==="D"&&sum!==100
   const dirty=q.variables!==payload
   function selectPreset(i:number){
-    pick(i);edit(false);setShock(shop.presets["E"+i])
+    pick(i);setScope("all");edit(false);setShock(shop.presets["E"+i])
   }
   function reset(){
-    q.reset();name("");pick(0);edit(false);setShock(shop.presets.E0);budget("3500");choose("D")
+    q.reset();name("");setScope("all");pick(0);edit(false);setShock(shop.presets.E0);budget("3500");choose("D")
     adjust(shop.defaults.weights);setSensitivity([]);setH(shop.defaults.horizon)
   }
   return <div className="page">
@@ -142,11 +146,11 @@ export default function Studio(){
     <div className="grouped wrap presets">{presetNames.map((name,i)=><button className="tab" key={i} disabled={q.isPending} aria-pressed={i===preset}
       onClick={()=>selectPreset(i)}>{name}{i===preset&&custom?" *":""}</button>)}</div>
     <div className="studio">
-      <form className="panel" onSubmit={e=>{e.preventDefault();if(!invalid&&!q.isPending)q.mutate(payload)}}>
+      <form className="panel" onSubmit={e=>{e.preventDefault();if(!invalid&&!q.isPending)q.mutate(payload)}} onInvalid={e=>{const panel=(e.target as HTMLElement).closest("details");if(panel)panel.open=true}}>
         <fieldset disabled={q.isPending} className="stack">
           <div className="row"><h2 className="icon-label"><Settings2 size={17}/>{t("Configuration","Configuration")}</h2>
             <button type="button" className="icon" title={t("Réinitialiser","Reset")} onClick={reset}><RotateCcw size={15}/></button></div>
-          <div className="row"><small>Horizon</small><Period value={h} change={setH}/></div>
+          <div className="row"><small>Horizon</small><Period value={h} change={v=>{setH(v);if(shock.first>v||(shock.last??0)>v)patch({first:1,last:null})}}/></div>
           <label className="field">Budget ({money})<input className="btn" type="number" step=".01" min={0} max={999999999} required value={amount} onChange={e=>budget(e.target.value)}/></label>
           <label className="field">{t("Stratégie","Strategy")}<select value={strategy} onChange={e=>choose(e.target.value)}>
             {[t("Marge","Margin"),t("Pertes minimales","Minimum losses"),t("Priorité","Priority"),t("Objectifs équilibrés","Balanced objectives")].map((v,i)=><option value={"ABCD"[i]} key={i}>{"ABCD"[i]} · {v}</option>)}</select></label>
@@ -158,6 +162,34 @@ export default function Studio(){
           <div className="fields">{factors.map((k,i)=><label key={k}>{shocks[i]} ({k==="delay"?day:"%"})
             <input type="number" required min={bounds[k][0]} max={bounds[k][1]} value={Number.isNaN(shock[k])?"":shock[k]}
               onChange={e=>{edit(true);setShock({...shock,[k]:e.target.valueAsNumber})}}/></label>)}</div>
+          <details className="scope" onToggle={e=>expand(e.currentTarget.open)}><summary>{t("Périmètre et délais","Scope and lead times")} ▾</summary>
+            <div className="stack">
+              <Field label={t("Perturbations hors budget","Non-budget shocks")}><select value={scope} onChange={e=>{
+                setScope(e.target.value);patch({skus:[],category:null,supplier:null})
+              }}>{[t("Tout le magasin","Whole store"),t("Produits","Products"),t("Catégorie","Category"),t("Fournisseur","Supplier")].map((label,i)=>
+                <option key={i} value={["all","skus","category","supplier"][i]}>{label}</option>)}</select></Field>
+              {scope!=="all"&&<><QueryState q={items}/>
+                <Field label={t("Sélection","Selection")}><select multiple={scope==="skus"} required
+                  value={scope==="skus"?shock.skus:scope==="category"?shock.category??"":shock.supplier??""}
+                  onChange={e=>patch(scope==="skus"?{skus:Array.from(e.target.selectedOptions,x=>x.value)}:scope==="category"?{category:e.target.value}:{supplier:+e.target.value})}>
+                  {scope!=="skus"&&<option value="" disabled>—</option>}
+                  {scope==="category"?[...new Set(items.data?.map(p=>p.category).filter(Boolean))].map(c=><option key={c}>{c}</option>):
+                    items.data?.map(p=><option key={p.id} value={scope==="skus"?p.sku:p.id}>{p.sku||p.code} · {p.name}</option>)}
+                </select></Field></>}
+              <div className="fields">
+                <label>{t("Demande dès J","Demand from day")}<select value={shock.first} onChange={e=>patch({first:+e.target.value,last:null})}>
+                  {days.map(d=><option key={d}>{d}</option>)}</select></label>
+                <label>{t("Jusqu’à J","Through day")}<select value={shock.last??h} onChange={e=>patch({last:+e.target.value})}>
+                  {days.slice(shock.first-1).map(d=><option key={d}>{d}</option>)}</select></label>
+              </div>
+              <Field label={t("Retarder","Apply delay to")}><select value={shock.existing?shock.future?"both":"existing":"future"}
+                onChange={e=>patch({existing:e.target.value!=="future",future:e.target.value!=="existing"})}>
+                <option value="both">{t("Réceptions et futurs achats","Receipts and future purchases")}</option>
+                <option value="existing">{t("Réceptions prévues","Scheduled receipts")}</option>
+                <option value="future">{t("Futurs achats","Future purchases")}</option>
+              </select></Field>
+            </div>
+          </details>
           <details><summary>{t("Analyse de sensibilité","Sensitivity analysis")} <span>{sensitivity.length||""} ▾</span></summary>
             <p className="small">{t("Un seul facteur à la fois, les autres à zéro. Calcul plus long.","One factor at a time, all others set to zero. Takes longer.")}</p>
             {factors.map((k,i)=><label key={k} className="grouped"><input type="checkbox" checked={sensitivity.includes(k)} onChange={e=>setSensitivity(e.target.checked?[...sensitivity,k]:sensitivity.filter(x=>x!==k))}/>{shocks[i]}</label>)}</details>

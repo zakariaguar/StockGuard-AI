@@ -2,7 +2,7 @@
 
 ## Deux écrans pour décider
 
-La version 9.3 ouvre le [tableau de bord](http://127.0.0.1:5173/) et le [simulateur](http://127.0.0.1:5173/simulation). Les dix autres entrées portent une horloge et restent inactives. Le panneau accessible par la cloche lit les alertes déjà enregistrées. Usage local individuel, sans authentification. Voir le [guide de démarrage et les contrats](REACT_MIGRATION.md).
+La version 9.3 ouvre le [tableau de bord](http://127.0.0.1:5173/) et le [simulateur](http://127.0.0.1:5173/simulation). La version 9.4 active aussi les dix entrées métier et administratives. Le panneau accessible par la cloche lit les alertes déjà enregistrées. Usage local individuel, sans authentification. Voir le [guide de démarrage et les contrats](REACT_MIGRATION.md).
 
 ![Tableau de bord, 1440 × 900](industrial/stock.png)
 
@@ -76,11 +76,11 @@ TanStack Query conserve les lectures par clé et horizon. Le client utilise le p
 | POST /simulation | Calcul explicite sans archivage ni modification du stock |
 | POST /comparison | Comparaison prospective à la demande, sans réentraînement |
 
-## Spécifications des prochaines pages
+## Interfaces de la phase 9.4
 
-Ces compositions restent à valider avant développement. Les volets des deux écrans actuels ne remplacent pas ces parcours complets.
+Les écrans réutilisent la grille, les couleurs sémantiques, les contrôles de thème et les volets de détail. Les [routes, actions et limites](REACT_MIGRATION.md) précisent la portée des contrôles.
 
-| Page | Composition et interactions prévues |
+| Page | Composition et interactions |
 |---|---|
 | Importation et catalogue | Étapes source, association, qualité puis confirmation. Aperçu des rejets à droite. Onglets produits, fournisseurs, inventaire, achats, historique et ventes. Bloquer l’écriture en démo. |
 | Prévision | Sélection produit à gauche, série sur huit colonnes, validation et test final séparés à droite. Tableau MAE, RMSE, WAPE et motifs d’exclusion. Aucun classement si la validation n’est pas disponible. |
@@ -89,7 +89,7 @@ Ces compositions restent à valider avant développement. Les volets des deux é
 | Réapprovisionnement | Calendrier commande–réception au-dessus du panier par fournisseur. Afficher quantités, minimums, plafonds et capacité avant validation. |
 | Budget | Contraintes à gauche, allocation et solde à droite, détail du panier en bas. Distinguer solution admissible, optimum prouvé et absence de plan. |
 | Explicabilité | Sélection d’une décision, facteurs et contraintes en deux colonnes, provenance et calcul détaillé dépliables. |
-| Stratégies | Séparer projection et rejeu historique. Afficher fenêtres et politique sélectionnées au-dessus des courbes de service, dépenses et marge. Détail par SKU et exclusions. |
+| Stratégies | Séparer projection et rejeu historique. Afficher fenêtres et politique sélectionnées au-dessus des graphiques de service, dépenses et marge. Détail par SKU et exclusions. |
 | Alertes | File filtrable par gravité, type et résolution. Volet contexte et action de résolution autorisée avec confirmation. |
 | Paramètres | Résumé du magasin en lecture, préférences et validation des seuils à droite. Préciser la portée et la durée de chaque préférence. |
 

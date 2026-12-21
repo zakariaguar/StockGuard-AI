@@ -55,7 +55,12 @@ def visit(path,selector):
 def views(name):
     check("document.querySelectorAll('nav a.active').length===1")
     shot(name)
+    start=len(chrome.events)
     click(".theme-toggle")
+    check("document.documentElement.lang==='fr' && document.documentElement.dataset.theme==='light'")
+    assert not [event for event in chrome.events[start:] if event["method"]=="Network.requestWillBeSent"
+                and "/api/v1/" in event["params"]["request"]["url"] and not event["params"]["request"]["url"].endswith("/health")]
+    shot(name+"-light")
     click(".language")
     size(1920,1080)
     check("document.documentElement.lang==='en' && document.documentElement.dataset.theme==='light'")
@@ -63,8 +68,50 @@ def views(name):
     size(390,844)
     shot(name+"-mobile")
     size(1366,768)
-    click(".language")
     click(".theme-toggle")
+    check("document.documentElement.lang==='en' && document.documentElement.dataset.theme==='dark'")
+    shot(name+"-dark-en")
+    click(".language")
+
+def imported_store():
+    """Use only transient contract fixtures, isolated from the UCI store."""
+    from datetime import date, timedelta
+    visit("data",".ledger")
+    click(".business .tab:first-child")
+    ev("window.confirm=()=>true")
+    sales = "".join(f"LOCALUX,{date(2025,1,1)+timedelta(days=i)},{1+i%7}\n" for i in range(140))
+    for kind, data in enumerate((
+        "sku,name,unit_price,purchase_cost,category,lead_time_days\nLOCALUX,Local Tea,10,4,Tea,1\n",
+        "sku,sale_date,quantity_sold\n"+sales,
+        "sku,quantity_on_hand,last_counted_at\nLOCALUX,5,2025-05-20\n",
+    )):
+        ready(".business select")
+        ev(f"""(()=>{{const el=document.querySelector('.business select');el.selectedIndex={kind};el.dispatchEvent(new Event('change',{{bubbles:true}}))}})()""")
+        time.sleep(.2)
+        ev("""(()=>{const dt=new DataTransfer();dt.items.add(new File(["""+json.dumps(data)+"""], 'input.csv'));
+            const input=document.querySelector('[type=file]');input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}))})()""")
+        click(".workbench .panel button.primary")
+        ready(".workbench .ledger tbody tr")
+        click(".workbench .stack > button.primary")
+        ready(".workbench .panel:last-child .stats")
+        print("Imported",kind,flush=True)
+    visit("forecasts","form .product option")
+    check("document.querySelectorAll('form .product option').length===1 && document.querySelector('form .product').value==='LOCALUX'")
+    click("form button.primary")
+    ready("form [role=status]",90)
+    ready(".ledger tbody tr")
+    ready(".chip")
+    check("document.querySelector('form [role=status]').innerText.includes('51')")
+    visit("replenishment",".timeline")
+    check("document.querySelector('.timeline').innerText.includes('LOCALUX')")
+    visit("simulation","form")
+    click("form .scope summary")
+    ev("""let target=document.querySelector('.scope select');target.selectedIndex=2;target.dispatchEvent(new Event('change',{bubbles:true}))""")
+    ready(".scope .field:nth-child(2) select option:nth-child(2)")
+    ev("""let tea=document.querySelector('.scope .field:nth-child(2) select');tea.selectedIndex=1;tea.dispatchEvent(new Event('change',{bubbles:true}))""")
+    click("button[type=submit]")
+    ready(".results .chart svg")
+    print("Private store F1, F2, F5, F7 OK",flush=True)
 
 def exercise(blocks,tmp):
     chrome.rpc("Runtime.enable")
@@ -72,10 +119,17 @@ def exercise(blocks,tmp):
     chrome.rpc("Browser.setDownloadBehavior",behavior="allow",downloadPath=str(tmp))
     size(1366,768)
     chrome.rpc("Page.navigate",url=base)
-    ready("#inventory")
+    if blocks=="I":
+        ready(".page .empty a")
+        imported_store()
+    else:
+        ready("#inventory")
     if "A" in blocks:
         visit("data",".ledger tbody tr")
         views("catalogue")
+        ev("document.querySelector('.ledger input[type=search]').focus()")
+        chrome.rpc("Input.insertText",text="22178")
+        check("document.querySelectorAll('.ledger tbody tr').length===1")
         click(".ledger tbody tr button")
         ready(".drawer")
         click(".drawer button.icon")
@@ -123,6 +177,10 @@ def exercise(blocks,tmp):
             views(path)
             click(".business .export")
             downloaded(tmp,{"optimization":"F6*.json","comparison":"F9*.json","explainability":"F8*.json"}[path])
+            if path=="comparison":
+                for i in range(1,9):
+                    ev(f"""(()=>{{const el=document.querySelector('.compare label select');el.selectedIndex={i};el.dispatchEvent(new Event('change',{{bubbles:true}}))}})()""")
+                    check("document.querySelectorAll('.compare .panel:first-child tbody tr').length===4")
             if path=="optimization":
                 click(".archive button")
                 ready(".archive option:nth-child(2)")
@@ -198,11 +256,21 @@ if __name__=="__main__":
     with engine.connect() as conn, TemporaryDirectory(dir=".") as folder:
         transaction=conn.begin()
         sf=sessionmaker(bind=conn,expire_on_commit=False,join_transaction_mode="create_savepoint")
+        blocks=sys.argv[2] if len(sys.argv)>2 else "ABCD"
+        store=DEMO_STORE_CODE
+        if blocks=="I":
+            from src.utils import config
+            from dataclasses import replace
+            original=config.get_app_paths()
+            config.get_app_paths=lambda:replace(original,models=Path(folder).resolve()/"models")
+            store="UX-CHROME-IMPORT"
+            with sf.begin() as session:
+                session.add(Store(code=store,name="Test import",is_demo=False))
         lock=asyncio.Lock()
         async def scoped():
             async with lock:
                 with sf() as session:
-                    yield session,session.scalar(select(Store).where(Store.code==DEMO_STORE_CODE)),sf
+                    yield session,session.scalar(select(Store).where(Store.code==store)),sf
         app.dependency_overrides[context]=scoped
         app.mount("/",StaticFiles(directory="frontend/dist",html=True))
         with socket.socket() as sock:
@@ -218,7 +286,7 @@ if __name__=="__main__":
                     time.sleep(.1)
                 assert server.started
                 with chrome.browser():
-                    exercise(sys.argv[2] if len(sys.argv)>2 else "ABCD",Path(folder).resolve())
+                    exercise(blocks,Path(folder).resolve())
             finally:
                 server.should_exit=True
                 thread.join(30)

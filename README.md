@@ -2,9 +2,9 @@
 
 **StockGuard AI** est une application d'aide à la décision pour la gestion des stocks des commerçants et PME, combinant prévision de la demande par Machine Learning, anticipation des risques (ruptures et surstock), simulation de scénarios et optimisation mathématique des achats sous contrainte budgétaire.
 
-## Version de migration
+## Phase 9.4 · Interface React et FastAPI
 
-Le [tableau de bord et le simulateur Industrial Intelligence](docs/INDUSTRIAL_INTELLIGENCE.md) sont accessibles en français et en anglais. Les autres pages restent au stade de la conception. Les neuf moteurs sont disponibles par FastAPI. Les anciennes captures et les guides Streamlit concernent le tag publié `backup/streamlit-pre-react`. Aucun contrôle d'accès utilisateur n'est actif. Garder les serveurs sur 127.0.0.1.
+Les [douze pages React](docs/REACT_MIGRATION.md#parcours-react-de-la-phase-94) relient le tableau de bord, F1 à F9, les alertes et les paramètres aux services Python. La [charte Industrial Intelligence](docs/INDUSTRIAL_INTELLIGENCE.md) propose un mode sombre par défaut et un mode clair, en français ou anglais. Les anciennes captures et les guides Streamlit concernent le tag publié `backup/streamlit-pre-react`. Aucun contrôle d'accès utilisateur n'est actif. Garder les serveurs sur 127.0.0.1.
 
 [Installation, lancement et contrats REST](docs/REACT_MIGRATION.md)
 
@@ -26,7 +26,18 @@ Le [tableau de bord et le simulateur Industrial Intelligence](docs/INDUSTRIAL_IN
 - `docs/` : documentation technique ([Architecture](docs/ARCHITECTURE.md), [Base de données](docs/DATABASE_DESIGN.md), [Dataset UCI & F1](docs/DATA_UCI_ONLINE_RETAIL_II.md), [Plan d'implémentation](docs/IMPLEMENTATION_PLAN.md), [Positionnement](docs/POSITIONING.md))
 - `tests/` : suite de tests automatisés (`pytest`)
 
-## Mise en route locale
+## Démarrage sur une installation existante
+
+Depuis la racine, pour la démo de test déjà préparée, ouvrir deux terminaux PowerShell. Dans le premier, lancer l’API.
+
+```powershell
+$env:DB_NAME = 'stockguard_ai_test'
+.\.venv\Scripts\python.exe -m uvicorn src.api.main:app --host 127.0.0.1 --port 8000
+```
+
+Dans le second, lancer `npm.cmd --prefix frontend run dev` et ouvrir [StockGuard AI](http://127.0.0.1:5173/). Si FastAPI était déjà ouvert avant la mise à jour, le relancer pour charger les nouveaux contrats. Le [guide React](docs/REACT_MIGRATION.md) décrit l’import dans un magasin hors démo, les écritures explicites et les tests Chrome.
+
+## Première installation uniquement
 
 1. Activer l'environnement virtuel : `.\.venv\Scripts\Activate.ps1`
 2. Configurer localement MySQL et `.env` (sans jamais publier `.env`) :
@@ -54,9 +65,9 @@ Les tests locaux utilisent notamment le client de test FastAPI avec SQLite en m�
 
 ## Suivre les stocks et préparer une commande (F3 à F5)
 
-Dans l’API, exécuter F2 pour tous les produits du magasin choisi avant de consulter **Ruptures**, **Surstock** et **Réapprovisionnement**. Les anciennes séries FC ne permettent pas de distinguer les scores par horizon. Sans série F2H complète alignée sur la dernière vente, le service signale une prévision indisponible.
+Dans Prévisions, exécuter F2 pour tous les produits du magasin choisi avant de consulter **Ruptures**, **Surstock** et **Réapprovisionnement**. Les anciennes séries FC ne permettent pas de distinguer les scores par horizon. Sans série F2H complète alignée sur la dernière vente, le service signale une prévision indisponible.
 
-Les trois routes proposent les horizons 7, 14 et 30 jours. Les filtres s’appliquent au tableau, aux indicateurs, au CSV et à l’enregistrement des alertes. L’option record_alerts consigne ensemble les résultats F3 à F5 concernés. Il ne passe aucune commande. Vérifier les propositions, les réceptions et les dates avant toute décision.
+Les trois routes proposent les horizons 7, 14 et 30 jours. Dans React, les filtres affinent les graphiques et le tableau exportable. Les indicateurs et la confirmation des alertes couvrent le magasin entier. L’option record_alerts consigne ensemble les résultats F3 à F5 concernés. Il ne passe aucune commande. Vérifier les propositions, les réceptions et les dates avant toute décision.
 
 Pour revoir la démo de test existante sans écrire dans le magasin principal, lancer depuis la racine en PowerShell
 
@@ -91,7 +102,7 @@ Les tests d’intégration nécessitent l’option explicite --mysql et restent 
 
 La route POST /api/v1/simulation lit les prévisions F2H existantes sans réentraîner le modèle. Utiliser le terminal dédié à la base de test décrit plus haut pour consulter la démo déjà préparée. Sélectionner 30 jours, un budget de 3 500 et la stratégie D. Choisir « Crise combinée », vérifier la portée et les deux options de retard, puis lancer. La référence A est optimisée. B rejoue les décisions de A et signale les plans hors contraintes. C recalcule les achats. Les sensibilités facultatives isolent chaque facteur en remettant les autres variations à zéro.
 
-Exporter le détail en CSV ou enregistrer une simulation pour la consulter dans l’historique. Seule la table simulations reçoit un ajout lors de cette sauvegarde. La [note scientifique F7](docs/SIMULATION_MODEL.md) détaille les conventions et les résultats.
+Exporter le résultat en JSON dans React, demander le CSV via l’API ou enregistrer une simulation pour la consulter dans l’historique. Seule la table simulations reçoit un ajout lors de cette sauvegarde. La [note scientifique F7](docs/SIMULATION_MODEL.md) détaille les conventions et les résultats.
 
 ```powershell
 .\.venv\Scripts\python.exe -m scripts.evaluate_phase7

@@ -4,9 +4,9 @@
 
 StockGuard AI suit une **architecture modulaire en couches** afin de séparer strictement l'interface utilisateur, la logique métier, les calculs scientifiques (Machine Learning et Recherche Opérationnelle) et la persistance MySQL :
 
-1. **Couche Présentation (`app.py`, `pages/`, `.streamlit/`)** :
-   - Interface Streamlit multipage en français (extensible vers l'anglais via `src/utils/i18n.py`).
-   - Collecte les paramètres utilisateur, déclenche les services métier et affiche les graphiques interactifs Plotly sans contenir de requêtes SQL ni de formules mathématiques complexes.
+1. **Présentation et contrats HTTP**
+   - React Router charge les douze routes de `frontend/src` à la demande. Les pages utilisent TanStack Query et ECharts.
+   - Le proxy Vite relaie `/api/v1` à FastAPI. Les schémas Pydantic valident les requêtes. `src/application` orchestre les moteurs et agrège les indicateurs.
 2. **Couche Domaine & Calculs (`src/`)** :
    - `src/preprocessing/` (**F1**) : validation de schéma, nettoyage, déduplication, gestion des retours/annulations, normalisation des imports CSV/Excel et génération de rapports d'importation.
    - `src/forecasting/` (**F2**) : création de variables temporelles sans fuite de données, entraînement Random Forest et baselines (moyenne mobile, prévision naïve saisonnière), prévision récursive à 7, 14 et 30 jours.
@@ -14,8 +14,8 @@ StockGuard AI suit une **architecture modulaire en couches** afin de séparer st
    - `src/optimization/` (**F6**) : modélisation MILP avec **PuLP 4.3.1** et résolution via **HiGHS (`highspy`)** selon 4 stratégies budgétaires.
    - `src/simulation/` (**F7**) : recalcul complet de la chaîne (demande ajustée → projection stock → optimisation) pour des scénarios de risque combinables.
    - `src/explainability/` (**F8**) : génération déterministe d'explications textuelles chiffrées à partir des résultats réels des modules précédents (sans LLM).
-   - `src/evaluation/` (**F2, F9**) : calcul de MAE, RMSE, WAPE et comparaison des 3 stratégies de gestion sur des périodes hors-échantillon.
-   - `src/utils/` : configuration `.env`, chemins normalisés et internationalisation (`i18n`).
+   - `src/evaluation/` (**F2, F9**) : calcul de MAE, RMSE, WAPE et comparaison des politiques P1, P2, P3 et H sur des périodes hors-échantillon.
+   - `src/utils/` : configuration locale et chemins normalisés.
 3. **Couche Persistance (`src/database/`, `sql/`)** :
    - Modèles SQLAlchemy 2.x et moteur PyMySQL connectés à MySQL 8.0 (`stockguard_ai`).
    - Cloisonnement natif par `store_id` dès la conception.
@@ -38,7 +38,8 @@ flowchart LR
     INV --> EXP
     F --> EV["src/evaluation (F2, F9)"]
     OPT --> EV
-    DB --> UI["Interface Streamlit (app.py & pages/)"]
+    DB --> UI["Services Python et FastAPI"]
+    UI <--> WEB["React et TanStack Query"]
     EXP --> UI
     SIM --> UI
     EV --> UI
@@ -46,18 +47,19 @@ flowchart LR
 
 ## 3. Matrice de cohérence (Fonctionnalités ↔ Modules ↔ Données ↔ UI)
 
-| Fonctionnalité | Module `src/` | Tables MySQL principales | Page Streamlit dédiée |
+| Fonctionnalité | Module `src/` | Tables MySQL principales | Page React |
 |---|---|---|---|
-| **F1** Importation intelligente | `src/preprocessing/` | `imports`, `products`, `suppliers`, `sales`, `inventory` | Importation des données |
+| **F1** Importation intelligente | `src/preprocessing/` | `imports`, `products`, `suppliers`, `sales`, `inventory` | Données et catalogue |
 | **F2** Prévision de la demande | `src/forecasting/`, `src/evaluation/` | `sales`, `forecasts` | Prévision de la demande |
-| **F3** Anticipation des ruptures | `src/inventory/` | `inventory`, `forecasts`, `purchase_orders`, `alerts` | Alertes de stock |
-| **F4** Détection du surstock | `src/inventory/` | `inventory`, `forecasts`, `products`, `alerts` | Gestion des produits et stocks |
+| **F3** Anticipation des ruptures | `src/inventory/` | `inventory`, `forecasts`, `purchase_orders`, `alerts` | Risques de rupture |
+| **F4** Détection du surstock | `src/inventory/` | `inventory`, `forecasts`, `products`, `alerts` | Surstock |
 | **F5** Réapprovisionnement | `src/inventory/` | `products`, `suppliers`, `inventory`, `forecasts`, `purchase_orders` | Réapprovisionnement |
 | **F6** Optimisation budgétaire | `src/optimization/` | `products`, `suppliers`, `forecasts`, `optimization_results` | Optimisation budgétaire |
 | **F7** Simulateur de scénarios | `src/simulation/` | `simulations`, `forecasts`, `inventory`, `optimization_results` | Simulation de scénarios |
 | **F8** Explication des décisions | `src/explainability/` | `sales`, `forecasts`, `inventory`, `purchase_orders`, `products`, `suppliers` | Explicabilité |
 | **F9** Comparaison des stratégies | `src/evaluation/` | `sales`, `inventory`, `products`, `suppliers` | Comparaison des stratégies |
-| Paramètres & Démonstration | `src/utils/`, `src/database/` | `stores`, `users` | Paramètres / Tableau de bord |
+| Paramètres & Démonstration | `src/utils/`, `src/database/` | `stores` | Paramètres / Tableau de bord |
+| Journal | `src/inventory/`, `src/application/` | `alerts`, `products` | Centre d’alertes |
 
 ## 4. Spécificités techniques validées (Python 3.15.2 & PuLP 4.3.1)
 
@@ -108,7 +110,7 @@ Le seuil WAPE de vigilance est réglable, à 50 % par défaut. L’absence de sc
 
 ## 8. Plan d’achat global F6
 
-Dans `src/optimization/`, `preparation.py` fixe les entrées à partir de F3–F5 et du catalogue du magasin. `model.py` calcule les plafonds éligibles et assemble `constraints.py` et `objectives.py`. `solver.py` arbitre en deux passes sous limite commune. `validation.py` rejoue chaque réception avec la projection F3 et vérifie les dépenses en centimes. `metrics.py` compare le plan et la référence sans achat. `service.py` contrôle à nouveau les entrées avant écriture, puis relit les plans par magasin. La page 06 sépare le calcul et la sauvegarde. Voir [formulation et expérience](OPTIMIZATION_MODEL.md).
+Dans `src/optimization/`, `preparation.py` fixe les entrées à partir de F3–F5 et du catalogue du magasin. `model.py` calcule les plafonds éligibles et assemble `constraints.py` et `objectives.py`. `solver.py` arbitre en deux passes sous limite commune. `validation.py` rejoue chaque réception avec la projection F3 et vérifie les dépenses en centimes. `metrics.py` compare le plan et la référence sans achat. `service.py` contrôle à nouveau les entrées avant écriture, puis relit les plans par magasin. La page Budget permet de demander l’archivage lors du calcul. Voir [formulation et expérience](OPTIMIZATION_MODEL.md).
 
 ## 9. Simulation F7
 
@@ -120,10 +122,12 @@ Le paramètre facultatif keep_unorderable de la préparation F6 conserve pour F7
 
 Dans src/explainability, service relie les clés magasin, produit, date et exécution F2H aux résultats de forecast, stock, recommendation et optimization. Le modèle final F2 expose ses importances en mémoire. counterfactual appelle la transformation F7 ou la contrainte optionnelle d’inclusion de F6. Voir [F8](EXPLAINABILITY_MODEL.md).
 
-Dans src/evaluation, backtesting sépare le passé du rejeu. policies construit les références et les paniers. comparison orchestre les décisions. simulator réemploie les indicateurs F7 et complète les compteurs de rupture. ui partage les contrôles des deux pages. Les seuls résultats conservés sont ceux de la session et les exports. Aucun changement du schéma. Voir [F9](STRATEGY_COMPARISON.md).
+Dans src/evaluation, backtesting sépare le passé du rejeu. policies construit les références et les paniers. comparison orchestre les décisions. simulator réemploie les indicateurs F7 et complète les compteurs de rupture. La couche application calcule les écarts pour chaque fenêtre avec la fonction F7. Les seuls résultats conservés sont ceux de la session et les exports. Aucun changement du schéma. Voir [F9](STRATEGY_COMPARISON.md).
 
-## 11. Présentation bilingue
+## 11. Présentation bilingue et stockage local
 
-La navigation officielle est déclarée dans app.py via src/ui/navigation.py. Les entrées de pages délèguent les vues à src/ui. Les contrôles, cartes, exports et graphiques y sont partagés. L’ancien point d’entrée de src/inventory/dashboard.py délègue aussi à cette couche. Les règles de calcul restent dans les modules métier.
+Les routes se trouvent dans `frontend/src/main.tsx`. `layouts/Root.tsx` porte la navigation, la langue, l’horizon et les paramètres de l’enseigne. `components/Business.tsx` partage filtres, pagination, exports et graphiques. Les libellés utilisent `useLocale`, les noms et références importés restent intacts. Le thème dépend des variables CSS et de la palette lue par ECharts.
 
-Le contexte actif est résolu une fois par affichage. Les lectures sont filtrées par magasin. La fabrique SQLAlchemy est mutualisée et les résultats sont limités à la session. Les imports et prévisions invalident les indicateurs mémorisés. Le choix du magasin de développement est local, sans authentification. Les règles de présentation, la portée des paramètres et les captures figurent dans [UI_UX_DESIGN.md](UI_UX_DESIGN.md).
+Le serveur résout le magasin à chaque requête. La clé opaque fournie par GET /settings distingue les préférences locales de chaque base et magasin. Elle ne confère aucun droit. Les données métier sont lues auprès de FastAPI. Le navigateur conserve uniquement les préférences dans localStorage et les résultats en mémoire, sauf export ou archivage explicite. Les mutations invalident les caches concernés. Les prévisions enregistrées restent dans MySQL et les artefacts dans le répertoire des modèles.
+
+Les nouvelles données de présentation sont la disponibilité de l’inventaire, la synthèse des trajectoires F3 à F5 et les écarts F9 par fenêtre. La date facultative de comptage F1 utilise la colonne existante. Voir les [contrats, routes et commandes de lancement](REACT_MIGRATION.md). Usage local uniquement.

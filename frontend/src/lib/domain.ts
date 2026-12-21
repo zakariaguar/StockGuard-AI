@@ -1,7 +1,10 @@
 export type Value = string | number | null | undefined
 export type Horizon = 7 | 14 | 30
 export type Factor = "demand" | "delay" | "budget" | "cost"
-export type Shock = Record<Factor, number>
+export type Shock = Record<Factor, number> & {
+  existing:boolean; future:boolean; first:number; last:number|null
+  skus:string[]; category:string|null; supplier:number|null
+}
 export type Settings = {
   profile:string; timezone:string; default_overstock_days:number
   demo: boolean; name: string; currency: string; presets: Record<string,Shock>

@@ -26,7 +26,7 @@ export function Projection({r,days}:{r:Row;days:Row[]}){
         {type:"line",name:safety,data:days.map(()=>r.safety),showSymbol:false,itemStyle:{color:c.orange},lineStyle:{type:"dashed"}}]}}/>
   </>
 }
-function Detail({r,days,close}:{r:Row;days:Row[];close:()=>void}){
+function Detail({r,days,close,purchase}:{purchase:boolean;r:Row;days:Row[];close:()=>void}){
   const {t,n,dt,day,reason,nav}=useLocale(),{money}=useStore()
   return <Drawer title={r.name} close={close}>
     <div className="row"><code>{r.sku}</code><Badge value={r.risk}/></div>
@@ -40,7 +40,7 @@ function Detail({r,days,close}:{r:Row;days:Row[];close:()=>void}){
       [t("Commande","Order"),dt(r.order_date,true)],[t("Réception","Receipt"),dt(r.arrival,true)],["WAPE",n(r.wape==null?null:r.wape*100,2,"%")]]}/>
     <p className="notice">{reason(r.reason)}</p>
     <div className="grouped wrap"><Link className="btn" to={"/forecasts?sku="+encodeURIComponent(r.sku)}>{nav[5]}</Link>
-      <Link className="btn" to={"/replenishment?sku="+encodeURIComponent(r.sku)} onClick={close}>{nav[4]}</Link></div>
+      {purchase?<Link className="btn" to="/optimization">{nav[6]}</Link>:<Link className="btn" to={"/replenishment?sku="+encodeURIComponent(r.sku)}>{nav[4]}</Link>}</div>
     {!!days.length&&<Grid title={t("Détail quotidien","Daily projection")} rows={days} cols={[["date","Date",d=>dt(d.date)],["demand",t("Demande","Demand"),d=>n(d.demand,1)],["incoming",t("Entrées","In")],["remaining",t("Solde","Left"),d=>n(d.remaining,1)],["lost",t("Perdu","Lost"),d=>n(d.lost,1)]]}/>}
   </Drawer>
 }
@@ -89,7 +89,8 @@ export default function Stock({mode}:{mode:number}){
       {config.map(k=><Numeric key={k} label={names[k]} value={draft[k as keyof typeof draft] as number} min={["high","severe","review"].includes(k)?1:0} step={["high","severe"].includes(k)?0.01:1} change={v=>setDraft({...draft,[k]:v})}/>)}<button className="btn">{t("Appliquer","Apply")}</button></form></details>
     <Problem error={record.error}/>{record.data&&<p role="status">{t("Alertes créées","Alerts created")} · {record.data.alerts_recorded}</p>}
     <QueryState q={q}/>
-    {q.data&&<><Stats items={metrics[mode]}/>
+    {q.data&&!q.data.summary&&<p role="alert">{t("Redémarrez FastAPI pour charger les nouveaux indicateurs.","Restart FastAPI to load the new metrics.")}</p>}
+    {q.data?.summary&&<><Stats items={metrics[mode]}/>
       {m.evaluated<all.length&&<div className="notice">{t("Données incomplètes. Les totaux projetés excluent les produits non évalués.","Partial data. Projected totals exclude unassessed products.")}</div>}
       {mode===0&&days.length>0&&<Panel title={t("Matrice des risques · solde en fin de journée","Risk matrix · closing stock")} tools={<small>{t("× épuisé · − sous le seuil · + couvert","× depleted · − below safety · + covered")}</small>}>
         <div className="scroll strip"><div style={{minWidth:Math.max(480,days.length*26)}}><div className="matrix"><code>SKU</code><span>{days.map(d=><small key={d.date}>{d.date.slice(-2)}</small>)}</span><small>{t("Manque","Unmet")}</small></div>
@@ -103,6 +104,6 @@ export default function Stock({mode}:{mode:number}){
       </Panel>}
       <Grid title={t("Détail des références","Product breakdown")} rows={rows} file={path} cols={[...common,...extra[mode]]} open={r=>select(r.sku)}/>
       <small>{t("Les totaux couvrent le magasin entier. Les filtres s’appliquent aux graphiques et au tableau. La recherche et l’export portent sur le tableau.","Totals cover the store. Filters affect charts and rows. Search and export apply to the table.")}</small>
-      {chosen&&<Detail r={chosen} days={pathsBySku[chosen.sku]||[]} close={()=>select("")}/>}</>}
+      {chosen&&<Detail purchase={mode===2} r={chosen} days={pathsBySku[chosen.sku]||[]} close={()=>select("")}/>}</>}
   </Page>
 }
