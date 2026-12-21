@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query"
 import { ArrowLeft, CircleAlert, Play, RotateCcw, Settings2, Gauge, ChartNoAxesCombined } from "lucide-react"
 import { Link } from "react-router-dom"
 import { useStore } from "@/layouts/Root"
+import { useTheme } from "@/lib/theme"
 import { useLocale } from "@/lib/locale"
 import { request } from "@/services/api"
 import { cases, factors, type Factor, type Shock, type Simulation } from "@/lib/domain"
@@ -16,6 +17,7 @@ const bounds={demand:[-100,500],delay:[0,365],budget:[-100,500],cost:[-99,500]}
 function Comparison({result:r,body}:{result:Simulation;body:string}){
   const {n,dt,t,plans,en,shocks,day}=useLocale()
   const {money}=useStore()
+  const {colors}=useTheme()
   const [compare,setCompare]=useState(false)
   const [show,setShow]=useState(false)
   const rows=[
@@ -30,15 +32,15 @@ function Comparison({result:r,body}:{result:Simulation;body:string}){
   const options=useMemo(()=>["spent","service"].map(key=>({
     grid:{top:6,left:20,right:66,bottom:4},
     xAxis:{type:"value",show:false,max:key==="service"?100:undefined},
-    yAxis:{type:"category",inverse:true,data:cases.slice(),axisLabel:{fontWeight:600,color:"#d8dfef"}},
+    yAxis:{type:"category",inverse:true,data:cases.slice(),axisLabel:{fontWeight:600,color:colors.label}},
     tooltip:{trigger:"axis",confine:true,renderMode:"richText",valueFormatter:(v:number)=>n(v,2,key==="service"?"%":money)},
     series:[...(key==="spent"?[{type:"bar",name:"Budget",barWidth:20,barGap:"-100%",data:cases.map(c=>r[c].metrics.budget),
-      itemStyle:{color:"#303744",borderRadius:3}}]:[]),
+      itemStyle:{color:colors.budget,borderRadius:3}}]:[]),
       {type:"bar",name:key==="spent"?t("Dépenses","Spend"):t("Service","Fill rate"),
-      data:cases.map((c,i)=>({value:r[c].metrics[key],itemStyle:{color:["#6388ff","#f5b942","#ff713d"][i]}})),
-      showBackground:key==="service",backgroundStyle:{color:"#252c38"},barWidth:12,
-      label:{show:true,position:"right",color:"#f4f5f7",fontSize:11,formatter:({value}:{value:number})=>n(value,2,key==="service"?"%":"")}}]
-  })),[r,en,money])
+      data:cases.map((c,i)=>({value:r[c].metrics[key],itemStyle:{color:[colors.blue,colors.amber,colors.orange][i]}})),
+      showBackground:key==="service",backgroundStyle:{color:colors.track},barWidth:12,
+      label:{show:true,position:"right",color:colors.text,fontSize:11,formatter:({value}:{value:number})=>n(value,2,key==="service"?"%":"")}}]
+  })),[r,en,money,colors])
   const delta=(k:string)=>r.gaps["C-B"][k].delta
   const over=r.B.metrics.remaining
   useEffect(()=>{

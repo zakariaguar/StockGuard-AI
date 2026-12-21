@@ -1,6 +1,7 @@
 import { useState, Suspense, lazy } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useStore } from "@/layouts/Root"
+import { useTheme } from "@/lib/theme"
 import { useLocale } from "@/lib/locale"
 import { type Item, type Value, filterItems } from "@/lib/domain"
 import { request } from "@/services/api"
@@ -68,6 +69,7 @@ export function Insights({close,select}:{close:()=>void;select:(sku:string)=>voi
 export function Strategies({body,close}:{body:string;close:()=>void}){
   const {n,t}=useLocale()
   const {money}=useStore()
+  const {colors}=useTheme()
   const {budget,horizon,strategy,weights}=JSON.parse(body)
   const args=JSON.stringify({budget,horizon,strategy,weights})
   const q=useQuery({queryKey:["comparison",args],retry:false,queryFn:({signal})=>request<{totals:Policy[]}>("/comparison",{
@@ -82,8 +84,8 @@ export function Strategies({body,close}:{body:string;close:()=>void}){
     yAxis:{type:"category",inverse:true,data:rows.map(r=>r.policy)},
     tooltip:{trigger:"axis",confine:true,renderMode:"richText",valueFormatter:(v:number)=>n(v,2,unit)},
     series:[{name:labels[metric],type:"bar",barWidth:17,itemStyle:{borderRadius:3},
-      data:rows.map(r=>({value:r[key],itemStyle:{color:r.policy==="P3"?"#ff713d":"#6388ff"}})),
-      label:{show:true,position:"right",color:"#f4f5f7",formatter:({value}:{value:number})=>n(value,2)}}]}
+      data:rows.map(r=>({value:r[key],itemStyle:{color:r.policy==="P3"?colors.orange:colors.blue}})),
+      label:{show:true,position:"right",color:colors.text,formatter:({value}:{value:number})=>n(value,2)}}]}
   return <Drawer close={close} title={t("Stratégies de référence","Baseline strategies")}>
     <p>{t("Même demande prévue et même budget que le plan A, sans perturbation. Résultats simulés.","Same forecast and budget as plan A, without disruption. Simulated results.")}</p>
     <b>{n(budget,2,money)}</b>

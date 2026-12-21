@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react"
 import { NavLink, Outlet, useLocation, useNavigate, useOutletContext } from "react-router-dom"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { LayoutDashboard, Database, PackageMinus, Boxes, Truck, ChartSpline, Wallet, SlidersHorizontal,
-  ScanSearch, Columns3, Bell, Settings2, PanelLeft, Search, Clock3, Store, X, Globe, RefreshCw } from "lucide-react"
+  ScanSearch, Columns3, Bell, Settings2, PanelLeft, Search, Clock3, Store, X, Globe, Sun, Moon, RefreshCw } from "lucide-react"
+import { useTheme } from "@/lib/theme"
 import { useHealth } from "@/hooks/useHealth"
 import { request } from "@/services/api"
 import { Language,useLocale } from "@/lib/locale"
@@ -15,9 +16,24 @@ type Context={shop:Settings;h:Horizon;setH:(h:Horizon)=>void;money:string}
 export const useStore=()=>useOutletContext<Context>()
 
 export function Root(){
-  const [en,setEn]=useState(localStorage.getItem("sg-language")==="en")
-  useEffect(()=>{ document.documentElement.lang=en?"en":"fr";localStorage.setItem("sg-language",document.documentElement.lang) },[en])
+  const [en,setEn]=useState(document.documentElement.lang==="en")
+  useEffect(()=>{
+    document.documentElement.lang=en?"en":"fr"
+    try { localStorage.setItem("sg-language",document.documentElement.lang) }
+    catch { /* Keep the language in memory for this session. */ }
+  },[en])
   return <Language.Provider value={en}><Shell toggle={()=>setEn(!en)}/></Language.Provider>
+}
+
+function ThemeToggle(){
+  const {theme,toggleTheme}=useTheme()
+  const {t}=useLocale()
+  const dark=theme==="dark"
+  const label=dark?t("Passer au mode clair","Switch to light mode"):t("Passer au mode sombre","Switch to dark mode")
+  const Icon=dark?Sun:Moon
+  return <button type="button" className="icon theme-toggle" title={label} aria-label={label} onClick={toggleTheme}>
+    <Icon size={18} aria-hidden="true"/>
+  </button>
 }
 
 function Shell({toggle}:{toggle:()=>void}){
@@ -98,6 +114,7 @@ function Shell({toggle}:{toggle:()=>void}){
       <button className="search" onClick={search} aria-label={t("Rechercher un produit","Search products")}><Search size={15}/><span>{t("Rechercher un produit","Search products")}</span><kbd>Ctrl K</kbd></button>
       <button className={"status "+(health.isSuccess?"green":"red")} onClick={()=>health.refetch()} aria-label={status} title={status+" · "+t("Vérifier","Check")}><i className="dot"/><span role="status">{status}</span></button>
       <button className="icon bell" title={nav[10]} aria-label={nav[10]} onClick={()=>setAlerts(true)}><Bell size={18}/></button>
+      <ThemeToggle/>
       <button className="language" onClick={toggle} title={en?"Français":"English"}><Globe size={15}/>{en?"EN":"FR"}</button>
     </header>
     <article>{settings.isPending?<Loading/>:!shop?<Failure retry={settings.refetch}/>:<Outlet context={{shop,h,setH,money:shop.demo?unit:shop.currency} satisfies Context}/>}</article>

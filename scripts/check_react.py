@@ -135,9 +135,67 @@ try:
                 check("Array.from(document.querySelectorAll('aside,.chart')).every(x=>x.scrollWidth<=x.clientWidth+1)")
                 check("[...document.querySelectorAll('.chart svg')].every(x=>x.clientWidth>100)")
                 print('rail', ev("[...document.querySelectorAll('aside .item span')].filter(x=>x.scrollWidth>x.clientWidth).map(x=>x.textContent)"))
+        def theme_check(expected):
+            check(f"document.documentElement.dataset.theme === '{expected}'")
+            check(f"getComputedStyle(document.documentElement).colorScheme === '{expected}'")
+            check(f"localStorage.getItem('sg-theme') === '{expected}'")
+            label = ev("document.querySelector('.theme-toggle').ariaLabel")
+            lang = ev("document.documentElement.lang")
+            target = ("Passer au mode sombre", "Switch to dark mode") if expected == 'light' else (
+                "Passer au mode clair", "Switch to light mode")
+            assert label == target[lang == 'en'], label
+            check("document.documentElement.scrollWidth<=innerWidth")
+            check("""[...document.querySelectorAll('.chart svg')].every(svg =>
+                svg.innerHTML.toLowerCase().includes(getComputedStyle(document.documentElement)
+                    .getPropertyValue('--blue').trim().toLowerCase()))""")
+
+        def switch_theme(expected, *, keyboard=False):
+            # Keep the same document, form state, result table and ECharts SVGs across the switch.
+            ev("""window.beforeTheme = {
+                charts:[...document.querySelectorAll('.chart svg')],
+                table:document.querySelector('.comparison, #inventory table'),
+                fields:[...document.querySelectorAll('input,select')].map(el=>el.value)
+            };window.beforeTheme.values=window.beforeTheme.table?.innerText""")
+            start = len(events)
+            if keyboard:
+                ev("document.querySelector('.theme-toggle').focus()")
+                for action in ('keyDown', 'keyUp'):
+                    rpc('Input.dispatchKeyEvent', type=action, key='Enter', code='Enter', windowsVirtualKeyCode=13,
+                        text='\r' if action == 'keyDown' else '')
+                time.sleep(0.4)
+                check("document.activeElement.matches('.theme-toggle')")
+            else:
+                click('.theme-toggle')
+            theme_check(expected)
+            check("""window.beforeTheme.charts.every(svg=>svg.isConnected) &&
+                window.beforeTheme.table===document.querySelector('.comparison, #inventory table') &&
+                window.beforeTheme.table?.innerText===window.beforeTheme.values &&
+                [...document.querySelectorAll('input,select')].every((el,i)=>el.value===window.beforeTheme.fields[i])""")
+            urls = [e['params']['request']['url'] for e in events[start:]
+                    if e.get('method') == 'Network.requestWillBeSent']
+            # The independent periodic health probe may coincide with an interaction.
+            assert not any('/api/v1/' in url and not url.endswith('/health') for url in urls)
+            print('theme', expected, ev('document.documentElement.lang'), 'API calls', sum('/api/v1/' in u for u in urls))
+
+        check("document.documentElement.dataset.theme==='dark' && !localStorage.getItem('sg-theme')")
+        size(1440, 1360)
+        shot('dashboard-dark')
+        switch_theme('light', keyboard=True)
+        shot('dashboard-light')
+        ev('window.preReload=true')
+        rpc('Page.reload', ignoreCache=True)
+        assert waitfor('!window.preReload && !!document.querySelector(".chart svg")', 25)
+        ready('.chart svg')
+        theme_check('light')
+        rpc('Emulation.setEmulatedMedia', features=[{'name':'prefers-reduced-motion','value':'reduce'}])
+        switch_theme('dark')
+        check("getComputedStyle(document.querySelector('.theme-toggle')).transitionDuration==='0s'")
+        rpc('Emulation.setEmulatedMedia', features=[])
         check("document.querySelector('.status').innerText.includes('Connecté')")
         check("document.querySelectorAll('#inventory tbody tr').length===10")
         screens('stock')
+        switch_theme('light')
+        shot('dashboard-light-mobile')
         click('.menu')
         check("document.querySelector('.mobile aside').clientWidth>200")
         escape()
@@ -147,6 +205,9 @@ try:
         click('.menu')
         click('.language')
         check("document.documentElement.lang==='en' && document.querySelector('h1').innerText==='Dashboard'")
+        theme_check('light')
+        shot('dashboard-light-en')
+        switch_theme('dark')
         shot('stock-en')
         click('.decision')
         ready('.drawer')
@@ -170,6 +231,7 @@ try:
         check("document.activeElement.id==='product-search'")
         rpc('Input.insertText', text='22178')
         check("document.querySelectorAll('#inventory tbody tr').length===1")
+        switch_theme('light')
         click('#inventory tbody button')
         ready('.drawer')
         check("document.querySelector('.drawer').innerText.includes('22178')")
@@ -203,14 +265,23 @@ try:
         check('window.loadingSeen')
         check("document.querySelector('.results').innerText.includes('irréalisable')")
         print(ev("document.querySelector('.comparison').innerText.slice(0,770)"))
+        size(1440, 1160)
+        shot('simulation-light')
+        switch_theme('dark')
+        shot('simulation-dark')
         screens('studio')
+        switch_theme('light')
         ev("document.querySelector('.results').scrollIntoView()")
         shot('studio-mobile-results', top=False)
         check("document.querySelector('.mobilePresets select').selectedOptions[0].text==='Crise combinée'")
         size(1440, 900)
         click('.language')
         check("document.querySelector('.results').innerText.includes('Plan B infeasible')")
+        theme_check('light')
+        shot('simulation-light-en')
+        switch_theme('dark')
         shot('studio-en')
+        switch_theme('light')
         click('.strategies')
         ready('.drawer .chart svg')
         check("document.querySelector('.drawer').innerText.includes('P3')")
@@ -244,6 +315,7 @@ try:
         rpc('Network.setBlockedURLs', urls=[])
         assert waitfor("document.querySelector('.status').innerText.includes('Connecté')", 12)
         assert waitfor("document.querySelector('.toast')?.textContent==='Connexion rétablie'",2)
+        theme_check('light')
         print('Dashboard retry and health recovery OK')
 finally:
     for p in reversed(procs):

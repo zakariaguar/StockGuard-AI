@@ -1,0 +1,51 @@
+/* Shared roles. Dark is also the fallback if storage is unavailable. */
+:root {
+  color-scheme:dark;
+  --bg:#0b0d12; --surface:#12151c; --raised:#191d26; --hover:#222733;
+  --rail-bg:#0f1218; --header-bg:#101319;
+  --line:#2b303c; --hair:#242934; --text:#f4f5f7; --secondary:#a4adbc; --dim:#909bad;
+  --brand:#ff713d; --blue:#6388ff; --good:#35c98b; --red:#ff7575; --warn:#f5b942;
+  --accent-ink:var(--brand); --reference:#89a6ff; --initial:#8ba8ff;
+  --primary-ink:#210f07; --primary-hover:#ff8a58; --focus:#91b1ff;
+  --control:var(--raised); --control-line:#353c49; --control-hover-line:#586278;
+  --key-line:#3e4553; --divider:#455067; --scroll:#505a6e; --check:var(--brand);
+  --segment:#0c0f15; --selected:#29303e; --strong:#fff;
+  --tab-ink:#ff946b; --tab-line:#995131; --tab-bg:#31211e;
+  --nav-active:#31201c; --nav-ink:#ff8656;
+  --notice-bg:#302417; --notice-ink:#ffd28a; --notice-line:#57412b;
+  --backdrop:#03060bb8; --menu-backdrop:#000a; --status-halo:#35c98b12;
+  --adapted-bg:#ff713d0c; --adapted-ink:#ffc4a9;
+  --panel-shadow:none; --selected-shadow:none;
+  --chart-orange:var(--brand); --chart-green:var(--good); --chart-amber:var(--warn);
+  --chart-grid:#272c38; --chart-track:#252c38; --chart-budget:#303744;
+  --chart-label:#d8dfef; --chart-tooltip:var(--hover); --chart-frame:#485065;
+  --chart-forecast:#ff713d09; --chart-boundary:#b57754;
+  --area-sales:#6388ff77; --area-demand:#ff713d77;
+  --ring-track:#262d39; --ring-tick:#677285;
+}
+
+:root[data-theme="light"] {
+  color-scheme:light;
+  --bg:#f5f6f8; --surface:#fff; --raised:#edf0f4; --hover:#e7edfa;
+  --rail-bg:#fcfdff; --header-bg:var(--surface);
+  --line:#e2e8f0; --hair:#e8edf3; --text:#111827; --secondary:#526279; --dim:#5b697f;
+  --blue:#4169f5; --good:#056744; --red:#b32338; --warn:#865000;
+  --accent-ink:#a7380c; --reference:#254ac5; --initial:#234cc8;
+  --primary-hover:#ff885b; --focus:#254ac5;
+  --control:#f8fafd; --control-line:#c9d3e1; --control-hover-line:#8498bb;
+  --key-line:#c9d3e1; --divider:#c4cfdd; --scroll:#93a3bb; --check:#3459d4;
+  --segment:#edf1f7; --selected:var(--surface); --strong:#142446;
+  --tab-ink:#9f350b; --tab-line:#eea380; --tab-bg:#fff0e9;
+  --nav-active:#ffede4; --nav-ink:#9b3105;
+  --notice-bg:#fff6e3; --notice-ink:#794009; --notice-line:#edcd90;
+  --backdrop:#15254259; --menu-backdrop:#15254266; --status-halo:#0b9d6815;
+  --adapted-bg:#fff3ec; --adapted-ink:#933306;
+  --panel-shadow:0 2px 4px #16315805,0 1px 1px #16315804;
+  --selected-shadow:0 1px 3px #14355c21,0 0 0 1px #14355c0a;
+  --chart-orange:#d64b11; --chart-green:#00815c; --chart-amber:#a46700;
+  --chart-grid:#dce4ee; --chart-track:#e8edf5; --chart-budget:#d5deed;
+  --chart-label:#384761; --chart-tooltip:var(--surface); --chart-frame:#b5c3d7;
+  --chart-forecast:#ff713d0b; --chart-boundary:#bc5826;
+  --area-sales:#4169f54d; --area-demand:#ff713d52;
+  --ring-track:#e5ebf3; --ring-tick:#8091a9;
+}
