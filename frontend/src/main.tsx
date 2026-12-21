@@ -23,6 +23,8 @@ const router=createBrowserRouter([{path:"/",element:<Root/>,children:[
   {path:"optimization",lazy:async()=>({Component:(await import("./pages/Budget")).default})},
   {path:"explainability",lazy:async()=>({Component:(await import("./pages/Explain")).default})},
   {path:"comparison",lazy:async()=>({Component:(await import("./pages/Compare")).default})},
+  {path:"alerts",lazy:async()=>({Component:(await import("./pages/Alerts")).default})},
+  {path:"settings",lazy:async()=>({Component:(await import("./pages/Settings")).default})},
   {path:"*",element:<Navigate to="/" replace/>}
 ]}])
 createRoot(document.getElementById("root")!).render(

@@ -57,9 +57,9 @@ function PortfolioView({data,select}:{data:Portfolio;select:(sku:string)=>void})
 
 export function Insights({close,select}:{close:()=>void;select:(sku:string)=>void}){
   const {t}=useLocale()
-  const {h}=useStore()
-  const q=useQuery({queryKey:["portfolio",h],staleTime:0,queryFn:({signal})=>request<Portfolio>("/replenishment",{
-    method:"POST",headers:{"Content-Type":"application/json"},signal,body:JSON.stringify({horizon:h,record_alerts:false})})})
+  const {h,shop}=useStore()
+  const q=useQuery({queryKey:["portfolio",h,shop.defaults],staleTime:0,queryFn:({signal})=>request<Portfolio>("/replenishment",{
+    method:"POST",headers:{"Content-Type":"application/json"},signal,body:JSON.stringify({...shop.defaults,horizon:h,record_alerts:false})})})
   return <Drawer close={close} title={t("Analyse du stock","Stock analysis")}>
     {q.isFetching?<Loading/>:q.isError||!q.data?<Failure retry={q.refetch}/>:<PortfolioView data={q.data} select={select}/>}
   </Drawer>

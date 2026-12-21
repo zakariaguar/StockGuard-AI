@@ -14,6 +14,10 @@ La matrice F3, le classement F4 et le calendrier F5 utilisent les trajectoires P
 
 F6 distingue le statut HiGHS, le plan, ses exclusions et son archive. F8 explique le SKU et teste une variation. F9 présente les politiques P1, P2, P3 et H sur des fenêtres communes avec écarts calculés en Python. Archivage et export F7 raccordés. Build, 124 tests ciblés et parcours Chrome réussis, y compris les archives F6 et F7 et les téléchargements JSON.
 
+### Bloc D — activate the alert log and store-specific preferences
+
+Les douze liens sont actifs. Journal, filtres, cloche, détail et résolution sur confirmation. Les niveaux correspondent au moteur, dont Faible et non Modéré. Les préférences métier validées par FastAPI sont conservées dans le navigateur avec une clé propre à la base et au magasin. Build et 32 tests API réussis. Chrome a vérifié le journal, la résolution, les deux langues et thèmes et la persistance après rechargement sur la base de test.
+
 ## Phase 9.3 — Industrial Intelligence
 
 Le [guide de conception et de validation](docs/INDUSTRIAL_INTELLIGENCE.md) présente les deux routes React, les huit visualisations, les sept scénarios, les limites scientifiques et la spécification des dix autres pages. La branche et le tag de sauvegarde ont été publiés avant les changements. Les moteurs Python, le schéma et la configuration MySQL restent inchangés. Pas de phase 10.

@@ -68,6 +68,16 @@ def test_trajectories(client, path):
     assert "projected" in client.post("/"+path+"?format=csv", json={}).text
 
 
+def test_preferences_are_store_scoped(client):
+    settings = client.get("/settings").json()
+    assert client.post("/settings/validate", json=settings["defaults"]).json() == settings["defaults"]
+    for invalid in ({"critical": 8, "warning": 2}, {"high": 4, "severe": 3}):
+        assert client.post("/settings/validate", json=invalid).status_code == 422
+    assert client.get("/settings").json()["profile"] == settings["profile"]
+    app.dependency_overrides[store_code] = lambda: "UX-EMPTY-TEST"
+    assert client.get("/settings").json()["profile"] != settings["profile"]
+
+
 def test_switch_store(client):
     assert client.get("/dashboard").json()["count"] == 35
     app.dependency_overrides[store_code] = lambda: "UX-EMPTY-TEST"

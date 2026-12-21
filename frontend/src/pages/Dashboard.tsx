@@ -131,8 +131,10 @@ function Inventory({data}:{data:Data}){
 
 export default function Dashboard(){
   const {t,dt,nav}=useLocale()
-  const {h,setH}=useStore()
-  const q=useQuery({queryKey:["dashboard",h],queryFn:({signal})=>request<Data>("/dashboard?horizon="+h,{signal})})
+  const {h,setH,shop,original}=useStore()
+  const q=useQuery({queryKey:["dashboard",h,shop.defaults],queryFn:({signal})=>
+    JSON.stringify(shop.defaults)===JSON.stringify(original)?request<Data>("/dashboard?horizon="+h,{signal}):
+      request<Data>("/dashboard",{method:"POST",signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({...shop.defaults,horizon:h})})})
   const d=q.data
   return <div className="page">
     <div className="row title wrap"><div><h1>{nav[0]}</h1><p className="grouped"><CalendarDays size={14}/>{t("Situation au","As of")} {dt(d?.origin,true)}</p></div>

@@ -87,3 +87,10 @@
   .business .pair {grid-template-columns:minmax(0,1fr)}
   .archive {max-width:100%}
 }
+
+.preferences fieldset {min-width:0;border:none;padding:0;margin:0}
+.preferences .panel {align-content:start}
+.preferences .pair {min-width:0}
+.preferences .field {min-width:0}
+.dense table tbody td {height:auto;padding-block:6px}
+@media(max-width:520px){.preferences .triple {grid-template-columns:minmax(0,1fr)}}

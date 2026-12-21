@@ -111,14 +111,17 @@ def health(ctx: Ctx):
 @api.get("/settings")
 def settings(ctx: Ctx):
     shop = ctx[1]
-    return dict(presets={k: vars(v) for k, v in EXPERIMENTS.items()}, name=shop.name, currency=shop.currency, timezone=shop.timezone,
+    # Namespace browser preferences without accepting a client-supplied store.
+    database = ctx[0].get_bind().engine.url.database
+    profile = hashlib.sha256(f"{database}:{shop.id}:{shop.code}".encode()).hexdigest()
+    return dict(profile=profile, presets={k: vars(v) for k, v in EXPERIMENTS.items()}, name=shop.name, currency=shop.currency, timezone=shop.timezone,
                 demo=shop.is_demo, default_overstock_days=shop.default_overstock_days,
                 defaults=dto.Settings(), languages=["fr", "en"])
 
 
 @api.post("/settings/validate")
 def preferences(data: dto.Settings):
-    # Client stores validated preferences for this session only.
+    # Preferences are persisted by the local browser, never in the store.
     return data
 
 

@@ -3,6 +3,7 @@ export type Horizon = 7 | 14 | 30
 export type Factor = "demand" | "delay" | "budget" | "cost"
 export type Shock = Record<Factor, number>
 export type Settings = {
+  profile:string; timezone:string; default_overstock_days:number
   demo: boolean; name: string; currency: string; presets: Record<string,Shock>
   defaults: { weights:number[]; horizon:Horizon; critical:number; warning:number; review:number; cover:number; high:number; severe:number; wape:number }
 }
