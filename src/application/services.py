@@ -15,6 +15,7 @@ from src.optimization.service import history, load_plan, save_plan
 from src.optimization.solver import optimize
 from src.simulation import snapshot, service
 from src.simulation.engine import run
+from src.simulation.comparison import differences
 from src.simulation.scenario import Scenario
 from src.simulation.sensitivity import sweep
 
@@ -160,7 +161,7 @@ def benchmark(s, shop, req):
     closed = tuple(DEMO_UCI_CLOSED_WEEKDAYS) if shop.is_demo else ()
     h = req.horizon
     dates = windows(df, h, req.end or max(df.sale_date), req.count, closed) if req.backtest else [None]
-    results, totals, detail = {}, [], []
+    results, totals, detail, gaps = {}, [], [], {}
     for origin in dates:
         state, past = (history_state(df, shop.id, origin, h, closed) if origin
                        else (snapshot.capture(s, shop.id, h), df))
@@ -169,9 +170,11 @@ def benchmark(s, shop, req):
         d = str(state.products[0].item.origin)
         reports = compare(state, prepared, *req.params(), actual, req.shock)
         results[d] = reports
+        reference = next(iter(reports.values()))["metrics"]
+        gaps[d] = {p: differences(reference, report["metrics"]) for p, report in reports.items()}
         totals.extend(dict(origin=d, **row) for row in summary(reports))
         detail.extend(dict(origin=d, policy=p, **row) for p, r in reports.items() for row in r["rows"])
-    return dict(results=results, totals=totals, rows=detail)
+    return dict(results=results, totals=totals, rows=detail, gaps=gaps, reference=req.policies[0])
 
 
 def forecast_details(s, shop, sku, horizon, run_id):

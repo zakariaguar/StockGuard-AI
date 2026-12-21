@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react"
-import { useMutation } from "@tanstack/react-query"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { ArrowLeft, CircleAlert, Play, RotateCcw, Settings2, Gauge, ChartNoAxesCombined } from "lucide-react"
 import { Link } from "react-router-dom"
 import { useStore } from "@/layouts/Root"
@@ -9,6 +9,8 @@ import { request } from "@/services/api"
 import { cases, factors, type Factor, type Shock, type Simulation } from "@/lib/domain"
 import { Strategies } from "@/components/Insights"
 import { Period } from "@/components/Controls"
+import { Export } from "@/components/Business"
+import { Archive } from "@/components/Planner"
 import { Button } from "@/components/ui/button"
 
 const Chart=lazy(()=>import("@/components/Chart"))
@@ -81,7 +83,11 @@ function Comparison({result:r,body}:{result:Simulation;body:string}){
         {" "}{t("volume commandé","order volume")} <b>{n(delta("qty"),0,"u.",true)}</b> · {t("marge","margin")} <b>{n(delta("margin"),2,money,true)}</b>.</p>
       {[r.A.status,r.C.status].includes("Réalisable")&&<div className="notice">{t("Optimalité non démontrée pour au moins un plan","Optimality not established for all plans")}</div>}
       {!!Object.keys(r.excluded).length&&<p>{t("Références exclues","Excluded products")} · {Object.keys(r.excluded).join(", ")}</p>}
-      <button className="link strategies" onClick={()=>setCompare(true)}>{t("Comparer les stratégies de référence","Compare baseline strategies")}</button>
+      <div className="grouped wrap">
+        <Export name="F7" data={r}/><Export name="F7-ABC" data={cases.flatMap(k=>r[k].rows.map(x=>({...x,situation:k,applicable:r[k].feasible})))}/>
+        {r.id&&<small>{t("Archive","Archive")} #{r.id}</small>}
+      </div>
+      {body&&<button className="link strategies" onClick={()=>setCompare(true)}>{t("Comparer les stratégies de référence","Compare baseline strategies")}</button>}
       {compare&&<Strategies body={body} close={()=>setCompare(false)}/>}
       <button className="link" aria-expanded={show} onClick={()=>setShow(!show)}>{show?t("Masquer le détail","Hide details"):t("Comparer les commandes par produit","Compare orders by product")}</button>
       {show&&<div className="scroll"><table><thead><tr><th>SKU</th>{cases.map(k=><th key={k}>{k} · u.</th>)}<th>{t("Non servi","Unmet")} C</th></tr></thead>
@@ -101,6 +107,8 @@ function Comparison({result:r,body}:{result:Simulation;body:string}){
 export default function Studio(){
   const {shop,h,setH,money}=useStore()
   const {t,nav,presetNames,shocks,plans,day,demo,warning}=useLocale()
+  const qc=useQueryClient()
+  const [saveAs,name]=useState("")
   const [preset,pick]=useState(6)
   const [shock,setShock]=useState<Shock>(shop.presets.E6)
   const [amount,budget]=useState("3500")
@@ -108,10 +116,10 @@ export default function Studio(){
   const [weights,adjust]=useState(shop.defaults.weights)
   const [sensitivity,setSensitivity]=useState<Factor[]>([])
   const [custom,edit]=useState(false)
-  const payload=JSON.stringify({horizon:h,budget:amount,strategy,weights:strategy==="D"?weights:shop.defaults.weights,scenario:shock,factors:sensitivity})
+  const payload=JSON.stringify({horizon:h,budget:amount,strategy,weights:strategy==="D"?weights:shop.defaults.weights,scenario:shock,factors:sensitivity,save_as:saveAs.trim()||null})
   const q=useMutation({networkMode:"always",mutationFn:(body:string)=>request<Simulation>("/simulation",{
     method:"POST",headers:{"Content-Type":"application/json"},body
-  })})
+  }),onSuccess:()=>qc.invalidateQueries({queryKey:["history","simulation"]})})
   const sum=weights.reduce((a,b)=>a+b,0)
   const invalid=strategy==="D"&&sum!==100
   const dirty=q.variables!==payload
@@ -119,7 +127,7 @@ export default function Studio(){
     pick(i);edit(false);setShock(shop.presets["E"+i])
   }
   function reset(){
-    q.reset();pick(0);edit(false);setShock(shop.presets.E0);budget("3500");choose("D")
+    q.reset();name("");pick(0);edit(false);setShock(shop.presets.E0);budget("3500");choose("D")
     adjust(shop.defaults.weights);setSensitivity([]);setH(shop.defaults.horizon)
   }
   return <div className="page">
@@ -153,6 +161,7 @@ export default function Studio(){
           <details><summary>{t("Analyse de sensibilité","Sensitivity analysis")} <span>{sensitivity.length||""} ▾</span></summary>
             <p className="small">{t("Un seul facteur à la fois, les autres à zéro. Calcul plus long.","One factor at a time, all others set to zero. Takes longer.")}</p>
             {factors.map((k,i)=><label key={k} className="grouped"><input type="checkbox" checked={sensitivity.includes(k)} onChange={e=>setSensitivity(e.target.checked?[...sensitivity,k]:sensitivity.filter(x=>x!==k))}/>{shocks[i]}</label>)}</details>
+          <label className="field">{t("Archiver sous (facultatif)","Archive as (optional)")}<input className="btn" maxLength={150} value={saveAs} onChange={e=>name(e.target.value)} placeholder={t("Vide = sans enregistrement","Blank = do not save")}/></label>
           <Button type="submit" disabled={invalid||q.isPending} className="btn primary"><Play size={15}/>{q.isPending?t("Calcul en cours…","Computing…"):t("Lancer la simulation","Run simulation")}</Button>
           {shop.demo&&<small>{demo} · {warning}</small>}
         </fieldset>
@@ -166,5 +175,6 @@ export default function Studio(){
           <p>{q.data?t("Paramètres modifiés. Relancer pour mettre à jour les résultats.","Settings changed. Run again to update results."):t("Choisir un scénario puis lancer la simulation.","Choose a scenario and run the simulation.")}</p>
         </section>}
     </div>
+    <Archive path="simulation" render={r=><Comparison result={r as Simulation} body=""/>}/>
   </div>
 }

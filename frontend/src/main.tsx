@@ -20,6 +20,9 @@ const router=createBrowserRouter([{path:"/",element:<Root/>,children:[
   {path:"stockouts",lazy:async()=>({Component:(await import("./pages/Stockouts")).default})},
   {path:"overstock",lazy:async()=>({Component:(await import("./pages/Overstock")).default})},
   {path:"replenishment",lazy:async()=>({Component:(await import("./pages/Replenishment")).default})},
+  {path:"optimization",lazy:async()=>({Component:(await import("./pages/Budget")).default})},
+  {path:"explainability",lazy:async()=>({Component:(await import("./pages/Explain")).default})},
+  {path:"comparison",lazy:async()=>({Component:(await import("./pages/Compare")).default})},
   {path:"*",element:<Navigate to="/" replace/>}
 ]}])
 createRoot(document.getElementById("root")!).render(

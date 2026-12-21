@@ -71,3 +71,19 @@
 .strip .matrix:first-child {position:sticky;top:0;background:var(--surface)}
 .timeline {display:grid;grid-template-columns:75px 64px 1fr 64px 75px;width:100%;padding:9px;min-width:550px;text-align:right;border-bottom:1px solid var(--line)}
 .timeline:hover {background:var(--hover)}
+
+.business fieldset {min-width:0}
+.triple {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.triple input {padding-inline:6px}
+.business .chosen {color:var(--accent-ink);background:var(--tab-bg)}
+.business .funding {border-top:3px solid var(--blue)}
+.funding progress::-webkit-progress-bar {background:var(--chart-track);border-radius:5px}
+.funding progress::-webkit-progress-value {background:var(--blue);border-radius:5px}
+.business .allocation .chart {height:178px}
+.archive select {width:100%;max-width:100%}
+.archive>.results .chart {height:150px}
+.business .archive>.allocation {min-width:0}
+@media(max-width:1100px){
+  .business .pair {grid-template-columns:minmax(0,1fr)}
+  .archive {max-width:100%}
+}

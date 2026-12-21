@@ -110,6 +110,39 @@ def exercise(blocks,tmp):
             ready(".ledger tbody tr")
             click(".business .segments button:last-child")
             ready(".ledger tbody tr")
+    if "C" in blocks:
+        for path, result in [("optimization",".allocation"),("explainability",".evidence .chart svg"),("comparison",".compare")]:
+            visit(path,".business form")
+            if path=="optimization":
+                click("form input[type=checkbox]")
+            if path=="explainability":
+                ready(".product option")
+                ev("let a=document.querySelector('form label:last-of-type select:not(.product)');if(a){a.selectedIndex=1;a.dispatchEvent(new Event('change',{bubbles:true}))}")
+            click("form button[type=submit]")
+            ready(result,110)
+            views(path)
+            click(".business .export")
+            downloaded(tmp,{"optimization":"F6*.json","comparison":"F9*.json","explainability":"F8*.json"}[path])
+            if path=="optimization":
+                click(".archive button")
+                ready(".archive option:nth-child(2)")
+                ev("let pick=document.querySelector('.archive select');pick.selectedIndex=1;pick.dispatchEvent(new Event('change',{bubbles:true}))")
+                ready(".archive .allocation")
+                click(".ledger tbody button")
+                ready(".drawer a")
+                click(".drawer .icon")
+        visit("simulation","form")
+        ev("document.querySelector('form input[maxlength]').focus()")
+        chrome.rpc("Input.insertText",text="E6")
+        click("button[type=submit]")
+        ready(".results .chart svg")
+        click(".results .export")
+        downloaded(tmp,"F7*.json")
+        click(".archive button")
+        ready(".archive option:nth-child(2)")
+        ev("let hist=document.querySelector('.archive select');hist.selectedIndex=1;hist.dispatchEvent(new Event('change',{bubbles:true}))")
+        ready(".archive .comparison")
+        check("document.querySelector('.archive .comparison').innerText===document.querySelector('.results .comparison').innerText")
     # BLOCKS
     errors=[e["method"] for e in chrome.events if e["method"]=="Runtime.exceptionThrown" or
             (e["method"]=="Runtime.consoleAPICalled" and e["params"]["type"]=="error")]

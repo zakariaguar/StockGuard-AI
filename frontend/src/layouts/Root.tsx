@@ -10,7 +10,7 @@ import { Language,useLocale } from "@/lib/locale"
 import { type Horizon, type Settings } from "@/lib/domain"
 import { Drawer, Loading, Failure } from "@/components/Controls"
 
-const paths:Record<number,string|null>={0:"/",1:"/data",2:"/stockouts",3:"/overstock",4:"/replenishment",5:"/forecasts",6:null,7:"/simulation",8:null,9:null,10:null,11:null}
+const paths:Record<number,string|null>={0:"/",1:"/data",2:"/stockouts",3:"/overstock",4:"/replenishment",5:"/forecasts",6:"/optimization",7:"/simulation",8:"/explainability",9:"/comparison",10:null,11:null}
 const icons=[LayoutDashboard,Database,PackageMinus,Boxes,Truck,ChartSpline,Wallet,SlidersHorizontal,ScanSearch,Columns3,Bell,Settings2]
 const groups=[[0],[1,2,3,4],[5,6,7],[8,9],[10,11]]
 type Context={shop:Settings;h:Horizon;setH:(h:Horizon)=>void;money:string}

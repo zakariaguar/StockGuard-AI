@@ -212,3 +212,13 @@ def test_portfolio_summary(client):
     assert limited["rows"][0]["policy"]["cover_days"] == 5
     empty = client.post("/stockouts", json={"search":"missing-sku-999"}).json()
     assert empty["summary"]["lost"] is None
+
+
+def test_comparison_gaps_use_same_window(client):
+    data = client.post("/comparison", json={"policies":["P2","P1"]}).json()
+    assert data["reference"] == "P2"
+    first, second = data["totals"]
+    gaps = data["gaps"][first["origin"]]
+    assert gaps["P2"]["service"]["points"] == 0
+    assert float(gaps["P1"]["spent"]["delta"]) == pytest.approx(second["spent"] - first["spent"])
+    assert float(gaps["P1"]["spent"]["relative"]) == pytest.approx(100*(second["spent"]/first["spent"]-1))

@@ -22,7 +22,7 @@ export type Plan = {
   rows: {sku:string;qty:number;lost:number;excess:number}[]
 }
 export type Simulation = Record<"A"|"B"|"C",Plan> & {
-  origin:string; horizon:Horizon; seconds:number; excluded:Record<string,string>
+  id?:number; origin:string; horizon:Horizon; seconds:number; excluded:Record<string,string>
   gaps:Record<string,Record<string,{delta:number|null}>>
   sensitivity:Record<string,Record<string,number|null>[]>
 }
