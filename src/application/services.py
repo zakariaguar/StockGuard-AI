@@ -98,7 +98,26 @@ def portfolio(s, shop, request, kind):
                            maximum=p.max_order_qty, cost=q*p.purchase_cost if q is not None else None,
                            arrival=r["order_date"]+timedelta(days=r["lead"]+1) if r.get("order_date") else None,
                            projected=max(0, paths[p.sku][-1].remaining-r["target"]) if r["run"] else None))
-    return dict(rows=result, paths={r["sku"]: paths.get(r["sku"], []) for r in result},
+    valid = [r for r in result if r["run"]]
+    for r in valid:
+        trajectory = paths[r["sku"]]
+        r["demand"] = sum(d.demand for d in trajectory)
+        r["daily_mean"] = r["demand"] / len(trajectory)
+        r["urgent"] = bool(r["order_qty"] and r["order_date"] == r["origin"])
+    needs = [r for r in valid if r["order_qty"] is not None]
+    summary = dict(evaluated=len(valid),
+                   risk=sum(r["risk"] != "Normal" for r in valid) if valid else None,
+                   below=sum(r["available"] < r["safety"] for r in valid) if valid else None,
+                   lost=sum(r["lost"] for r in valid) if valid else None,
+                   excess_count=sum(bool(r["excess"]) for r in valid) if valid else None,
+                   units=sum(r["excess"] for r in valid) if valid else None,
+                   capital=sum(r["capital"] for r in valid) if valid else None,
+                   total=sum(r["total_value"] for r in valid) if valid and len(valid) == len(result) else None,
+                   orders=sum(bool(r["order_qty"]) for r in needs) if needs else None,
+                   urgent=sum(r["urgent"] for r in needs) if needs else None,
+                   quantity=sum(r["order_qty"] for r in needs) if needs else None,
+                   cost=sum(r["cost"] for r in needs) if needs else None)
+    return dict(summary=summary, rows=result, paths={r["sku"]: paths.get(r["sku"], []) for r in result},
                 alerts_recorded=count)
 
 

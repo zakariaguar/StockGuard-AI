@@ -6,6 +6,10 @@
 
 Sept onglets F1, validation avant confirmation, démo limitée aux aperçus des fichiers personnels. Prévisions F2 par SKU ou catalogue avec historique et export. Classement après entraînement ou reconstitution F8 vérifiée à la demande. Stock disponible exposé par FastAPI. Build et 30 tests ciblés réussis. Chrome a vérifié les deux langues et thèmes, les collections, les téléchargements et les erreurs d’import sur la base dédiée.
 
+### Bloc B — project stock risks, excess capital and purchasing timelines
+
+La matrice F3, le classement F4 et le calendrier F5 utilisent les trajectoires Python, avec seuils et export des lignes filtrées. Une échéance urgente correspond à la date de référence du magasin. Les totaux du portefeuille sont calculés dans la couche application. Les alertes exigent une confirmation. Build, 48 tests ciblés et parcours Chrome réussis aux trois largeurs avec détails et exports.
+
 ## Phase 9.3 — Industrial Intelligence
 
 Le [guide de conception et de validation](docs/INDUSTRIAL_INTELLIGENCE.md) présente les deux routes React, les huit visualisations, les sept scénarios, les limites scientifiques et la spécification des dix autres pages. La branche et le tag de sauvegarde ont été publiés avant les changements. Les moteurs Python, le schéma et la configuration MySQL restent inchangés. Pas de phase 10.

@@ -197,3 +197,18 @@ def test_available_inventory(client):
     assert rows
     for row in rows:
         assert row["available"] == row["quantity_on_hand"] - row["quantity_reserved"]
+
+
+def test_portfolio_summary(client):
+    data = client.post("/replenishment", json={}).json()
+    m = data["summary"]
+    assert (m["evaluated"], m["risk"], m["below"], m["excess_count"], m["quantity"]) == (35,18,8,9,8656)
+    assert m["urgent"] == sum(bool(r["order_qty"] and r["order_date"] == r["origin"]) for r in data["rows"])
+    assert float(m["cost"]) == pytest.approx(sum(float(r["cost"]) for r in data["rows"]))
+    row = data["rows"][0]
+    assert float(row["daily_mean"]) * 30 == pytest.approx(float(row["demand"]))
+    limited = client.post("/overstock", json={"skus":[row["sku"]], "cover":5}).json()
+    assert limited["summary"]["evaluated"] == 1
+    assert limited["rows"][0]["policy"]["cover_days"] == 5
+    empty = client.post("/stockouts", json={"search":"missing-sku-999"}).json()
+    assert empty["summary"]["lost"] is None

@@ -28,8 +28,15 @@ def ready(selector, seconds=40):
 
 def click(selector):
     ready(selector)
-    ev("document.querySelector("+json.dumps(selector)+").click()")
+    chrome.rpc("Runtime.evaluate",expression="document.querySelector("+json.dumps(selector)+").click()",userGesture=True)
     time.sleep(.25)
+
+def downloaded(tmp,pattern):
+    for _ in range(50):
+        if any(f.stat().st_size for f in tmp.glob(pattern)):
+            return
+        time.sleep(.1)
+    raise AssertionError((pattern,[f.name for f in tmp.iterdir()]))
 
 def shot(name):
     ev("scrollTo(0,0)")
@@ -77,7 +84,7 @@ def exercise(blocks,tmp):
             ready(".ledger tbody tr")
         click(".business .tab:first-child")
         click("a[download]")
-        assert any(tmp.glob("*.csv"))
+        downloaded(tmp,"*.csv")
         ev("""const dt=new DataTransfer();dt.items.add(new File(['sku,name,unit_price,purchase_cost\\nINVALID\\n'], 'check.csv'));
            const input=document.querySelector('[type=file]');input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}))""")
         click(".business button.primary")
@@ -86,9 +93,23 @@ def exercise(blocks,tmp):
         visit("forecasts",".business .chart svg")
         views("forecasts")
         click(".ledger .export")
-        assert any(tmp.glob("F2-*.csv"))
+        downloaded(tmp,"F2-*.csv")
         click(".business .segments button")
         ready(".business .chart svg")
+    if "B" in blocks:
+        for path in ("stockouts","overstock","replenishment"):
+            visit(path,".ledger tbody tr")
+            views(path)
+            click(".ledger tbody button")
+            ready(".drawer .chart svg")
+            shot(path+"-detail")
+            click(".drawer .icon")
+            click(".ledger .export")
+            downloaded(tmp,path+"*.csv")
+            click(".business .segments button:nth-child(2)")
+            ready(".ledger tbody tr")
+            click(".business .segments button:last-child")
+            ready(".ledger tbody tr")
     # BLOCKS
     errors=[e["method"] for e in chrome.events if e["method"]=="Runtime.exceptionThrown" or
             (e["method"]=="Runtime.consoleAPICalled" and e["params"]["type"]=="error")]

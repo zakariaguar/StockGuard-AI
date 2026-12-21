@@ -17,6 +17,9 @@ const router=createBrowserRouter([{path:"/",element:<Root/>,children:[
   {path:"simulation",element:<Suspense fallback={<Loading/>}><Studio/></Suspense>},
   {path:"data",lazy:async()=>({Component:(await import("./pages/Catalogue")).default})},
   {path:"forecasts",lazy:async()=>({Component:(await import("./pages/Forecasts")).default})},
+  {path:"stockouts",lazy:async()=>({Component:(await import("./pages/Stockouts")).default})},
+  {path:"overstock",lazy:async()=>({Component:(await import("./pages/Overstock")).default})},
+  {path:"replenishment",lazy:async()=>({Component:(await import("./pages/Replenishment")).default})},
   {path:"*",element:<Navigate to="/" replace/>}
 ]}])
 createRoot(document.getElementById("root")!).render(

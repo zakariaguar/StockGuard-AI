@@ -40,6 +40,7 @@ function Details({r,close}:{r:Item;close:()=>void}){
     {!r.run?<p>{reason(r.reason)}</p>:
       <><p>{t("Ventes observées utilisées comme estimation de la demande.","Observed sales are used as a proxy for demand.")}</p>
       <p className={r.reliability!=="Sous le seuil"?"notice":""}>{reason(r.reason)}</p></>}
+    <Link className="btn" to={"/stockouts?sku="+encodeURIComponent(r.sku)}>{t("Projection quotidienne","Daily projection")}</Link>
     <small>{t("Aucune commande transmise.","No order submitted.")}</small>
   </Drawer>
 }
