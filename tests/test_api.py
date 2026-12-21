@@ -190,3 +190,10 @@ def test_scenario_presets(client):
     assert not result["B"]["feasible"] and result["C"]["feasible"]
     assert result["gaps"]["C-B"]["service"]["points"] < 0
     assert before == client.get("/simulation").json()
+
+
+def test_available_inventory(client):
+    rows = client.get("/inventory").json()["rows"]
+    assert rows
+    for row in rows:
+        assert row["available"] == row["quantity_on_hand"] - row["quantity_reserved"]

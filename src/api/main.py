@@ -160,6 +160,10 @@ def register_collection(path, model):
         records = s.scalars(stmt.order_by(model.id.desc()).offset(offset).limit(limit+1)).all()
         rows = [{c.key: getattr(row, c.key) for c in model.__table__.columns
                  if c.key not in ("store_id", "user_id")} for row in records[:limit]]
+        if model is db.Inventory:
+            for row in rows:
+                stock, reserved = row["quantity_on_hand"], row["quantity_reserved"]
+                row["available"] = stock - reserved if stock >= reserved else None
         return output(dict(rows=rows, has_more=len(records)>limit, offset=offset), format)
     api.add_api_route("/"+path, get_rows, methods=["GET"], name="list_"+path)
 

@@ -15,6 +15,8 @@ const client=new QueryClient({defaultOptions:{queries:{
 const router=createBrowserRouter([{path:"/",element:<Root/>,children:[
   {index:true,element:<Suspense fallback={<Loading/>}><Dashboard/></Suspense>},
   {path:"simulation",element:<Suspense fallback={<Loading/>}><Studio/></Suspense>},
+  {path:"data",lazy:async()=>({Component:(await import("./pages/Catalogue")).default})},
+  {path:"forecasts",lazy:async()=>({Component:(await import("./pages/Forecasts")).default})},
   {path:"*",element:<Navigate to="/" replace/>}
 ]}])
 createRoot(document.getElementById("root")!).render(

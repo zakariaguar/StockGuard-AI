@@ -2,6 +2,7 @@
 @import "@fontsource-variable/inter/index.css";
 @import "@fontsource/ibm-plex-mono/latin-400.css";
 @import "./themes.css";
+@import "./business.css";
 
 :root {
   --mono:"IBM Plex Mono",Consolas,monospace;

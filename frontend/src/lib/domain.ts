@@ -4,7 +4,7 @@ export type Factor = "demand" | "delay" | "budget" | "cost"
 export type Shock = Record<Factor, number>
 export type Settings = {
   demo: boolean; name: string; currency: string; presets: Record<string,Shock>
-  defaults: { weights:number[]; horizon:Horizon }
+  defaults: { weights:number[]; horizon:Horizon; critical:number; warning:number; review:number; cover:number; high:number; severe:number; wape:number }
 }
 export type Item = {
   sku:string; name:string; origin?:string; available?:number; demand?:Value; coverage?:Value; safety:number

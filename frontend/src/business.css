@@ -1,0 +1,64 @@
+.business,.business>* {min-width:0}
+.business {grid-template-columns:minmax(0,1fr)}
+.workbench {display:grid;grid-template-columns:minmax(260px,25%) minmax(0,1fr);gap:var(--gutter);align-items:start}
+.workbench>* {min-width:0}
+.business .field input,.business .field select {width:100%;min-width:0}
+.business .field {grid-template-columns:minmax(0,1fr)}
+.business .panel>.field {width:100%}
+.business .row>*,.business .grouped>* {min-width:0}
+.business select {width:auto;max-width:100%}
+.business .segments {width:fit-content}
+.business h2,.business h3,.facts dd,.business small,.business p,.business b {overflow-wrap:anywhere}
+.business .grouped {max-width:100%}
+.business .primary {justify-content:center}
+.business .provenance {border-top:1px solid var(--line);padding-top:12px}
+.business label:has(input[type=checkbox]) {cursor:pointer;font-size:12px}
+.business input[type=checkbox] {accent-color:var(--check)}
+.ledger td {max-width:300px;overflow:hidden;text-overflow:ellipsis}
+.ledger th:first-child,.ledger td:first-child {text-align:left}
+.ledger td button {text-align:left}
+.ledger tr.actionable {cursor:pointer}
+.ledger .row {gap:12px}
+.ledger .btn,.business .export {min-height:32px;font-size:12px;padding:6px 9px}
+.ledger .filter select {max-width:170px}
+.stats {background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);display:flex;flex-wrap:wrap;padding-block:12px;row-gap:14px}
+.stats>div {padding:0 var(--pad);flex:1 1 135px;border-left:1px solid var(--line)}
+.stats>div:first-child {border:0}
+.stats strong {display:block;font-size:clamp(17px,1.6vw,26px);letter-spacing:-.5px}
+.stats small,.facts dt {font-size:12px;color:var(--secondary)}
+.facts .row {padding:9px 0;border-bottom:1px solid var(--hair);font-size:13px}
+.facts dd {text-align:right;font-weight:550}
+.facts .row:last-child {border:0}
+.dropzone {position:relative;cursor:pointer;text-align:center;display:grid;justify-items:center;gap:10px;padding:36px 16px;background:var(--control);border:1px dashed var(--control-hover-line);border-radius:10px;overflow-wrap:anywhere}
+.dropzone:hover,.dropzone:focus-within {border-color:var(--focus);background:var(--hover)}
+.dropzone input {position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.steps {display:flex;flex-direction:column;gap:15px}
+.steps span {font-size:13px;display:flex;align-items:center;gap:10px;color:var(--secondary)}
+.steps i {font:12px var(--mono);padding:6px;background:var(--raised);border-radius:6px}
+.steps .current {color:var(--accent-ink);font-weight:600}
+.steps .current i {background:var(--tab-bg)}
+.business .chip {background:var(--raised);border-radius:6px;padding:6px 10px;font-size:12px;color:var(--secondary)}
+.business .tall .chart {height:285px}
+.business .hero-number {font-size:30px;letter-spacing:-1px;font-weight:650}
+.business pre {white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
+.business details summary {font-weight:550;font-size:13px;padding:8px 0;color:var(--reference)}
+.business summary::after {content:"+"}
+.business details[open]>summary::after {content:"−"}
+.business progress {height:9px;width:100%;accent-color:var(--blue)}
+@media(max-width:1050px){
+  .workbench {grid-template-columns:minmax(0,1fr)}
+  .steps {flex-direction:row;flex-wrap:wrap}
+  .steps span:not(.current) {display:none}
+  .business .major,.business .minor {grid-column:span 12}
+}
+@media(max-width:760px){
+  .business .title {align-items:flex-start}
+  .business .grouped {flex-wrap:wrap}
+  .business .tall .chart {height:210px}
+  .business .stats>div {padding-inline:12px}
+  .business .row {flex-wrap:wrap}
+  .ledger td,.ledger th {max-width:175px}
+  .ledger .filter input {width:93px}
+  .business .grid12 {display:flex;flex-direction:column}
+  .business .grid12>* {width:100%}
+}
