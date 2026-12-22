@@ -5,7 +5,7 @@ import { LayoutDashboard, Database, PackageMinus, Boxes, Truck, ChartSpline, Wal
   ScanSearch, Columns3, Bell, Settings2, PanelLeft, Search, Store, X, Globe, Sun, Moon, RefreshCw } from "lucide-react"
 import { useTheme } from "@/lib/theme"
 import { useHealth } from "@/hooks/useHealth"
-import { request } from "@/services/api"
+import { request,selectWorkspace } from "@/services/api"
 import { Language,useLocale } from "@/lib/locale"
 import { type Horizon, type Settings } from "@/lib/domain"
 import { Drawer, Loading, Failure } from "@/components/Controls"
@@ -16,7 +16,12 @@ const groups=[[0],[1,2,3,4],[5,6,7],[8,9],[10,11]]
 type Rules=Settings["defaults"]
 type Profile={shop:Settings;original:Rules}
 async function loadStore():Promise<Profile>{
-  const shop=await request<Settings>("/settings")
+  const shop=await request<Settings>("/settings").catch(error=>{
+    if(!["workspace_unavailable","invalid_workspace"].includes(error.message))throw error
+    selectWorkspace(false)
+    window.location.replace("/data")
+    throw error
+  })
   const original=shop.defaults
   try{
     const raw=shop.profile&&localStorage.getItem("sg-rules-"+shop.profile)
@@ -116,7 +121,7 @@ function Shell({toggle}:{toggle:()=>void}){
   }[];has_more:boolean}>("/alerts?limit=50")})
   const menu=t("Navigation","Navigation")
   const status=health.isPending?t("Vérification…","Checking…"):health.isSuccess?t("Connecté","Connected"):t("Hors ligne","Offline")
-  const shopName=shop?.demo && shop.name==="Magasin de démonstration StockGuard"?t("Magasin démo UCI","UCI demo store"):shop?.name
+  const shopName=shop?.demo && shop.name==="Magasin de démonstration StockGuard"?t("Magasin démo UCI","UCI demo store"):shop?.import_workspace?t("Mon magasin","My store"):shop?.name
   return <div className={"shell"+(dense?" dense":"")+(compact?" compact":"")+(mobile?" mobile":"")}>
     {mobile&&<button className="backdrop" aria-label={t("Fermer","Close")} onClick={()=>setMobile(false)}/>}
     <aside>

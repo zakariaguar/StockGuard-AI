@@ -1,5 +1,13 @@
 # Suivi de progression — StockGuard AI
 
+## Phase 9.5 — Confirmation et persistance des imports
+
+Les fichiers valides restaient en aperçu car la démo UCI est protégée et le serveur ne proposait aucune destination d’écriture séparée. Sur la base de test, la confirmation cible désormais un magasin hors démo réservé à l’installation locale. Les cinq types de fichiers suivent le même parcours avec validation des références, confirmation explicite, bilan et actualisation du catalogue. Voir le [guide React et FastAPI](docs/REACT_MIGRATION.md).
+
+Les contrôles Chrome ont enregistré cinq fournisseurs, un produit, une vente, un inventaire et une commande dans un magasin de contrôle distinct. Dix confirmations, dont cinq réimports, donnent neuf lignes métier et dix entrées de journal. Les identifiants ont été revérifiés avec des connexions MySQL indépendantes et les catalogues relus après actualisation. L’aperçu et l’annulation n’ont rien écrit. Les empreintes UCI de la base de test sont inchangées.
+
+187 tests Python et huit tests Node réussis. TypeScript, build Vite, contrôle Chrome de l’import jusqu’à F7 et vérification du proxy local réussis. Aucun changement du schéma, des moteurs scientifiques ni de la configuration .env. L’espace local ne fournit pas d’authentification. La phase 10 reste en attente.
+
 ## Phase 9.4 — Interfaces métier React
 
 ### Bloc A — connect catalogue imports and demand forecasts

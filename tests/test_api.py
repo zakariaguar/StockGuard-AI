@@ -237,3 +237,54 @@ def test_comparison_gaps_use_same_window(client):
     assert gaps["P2"]["service"]["points"] == 0
     assert float(gaps["P1"]["spent"]["delta"]) == pytest.approx(second["spent"] - first["spent"])
     assert float(gaps["P1"]["spent"]["relative"]) == pytest.approx(100*(second["spent"]/first["spent"]-1))
+
+
+def test_import_workspace_and_dependencies(client, workspace, monkeypatch):
+    from src.api import workspaces
+    monkeypatch.setattr(workspaces, "LOCAL_CODE", "UX-EMPTY-TEST")
+    local = {"X-StockGuard-Workspace": "local"}
+    assert client.get("/settings").json()["import_workspace"]
+    assert not client.get("/settings", headers=local).json()["demo"]
+    assert client.get("/settings", headers={"X-StockGuard-Workspace":"other"}).status_code == 403
+    assert client.get("/products", headers=local).json()["rows"] == []
+    assert client.post("/imports/demo?confirm=true", headers=local).status_code == 403
+    for kind, raw, needed in [
+        ("products", "sku,name,unit_price,purchase_cost,supplier_code\nA,Exam,10,4,S01", {"suppliers":["S01"]}),
+        ("sales", "sku,sale_date,quantity_sold\n22178,2025-01-02,2", {"products":["22178"]}),
+        ("inventory", "sku,quantity_on_hand\n22178,5", {"products":["22178"]}),
+        ("purchase_orders", "order_reference,sku,quantity_ordered,unit_cost,order_date,expected_delivery_date,supplier_code\nPO,A,4,5,2025-01-01,2025-01-06,S01",
+         {"products":["A"],"suppliers":["S01"]}),
+    ]:
+        files = {"file": ("data.csv", raw.encode())}
+        path = "/imports/"+kind
+        preview = client.post(path, files=files, headers=local).json()
+        assert not preview["ready"] and preview["missing"] == needed
+        res = client.post(path+"?confirm_digest="+preview["digest"], files=files, headers=local)
+        assert res.status_code == 409 and res.json()["error"]["code"] == "missing_dependencies"
+    assert not client.get("/imports", headers=local).json()["rows"]
+    app.dependency_overrides[store_code] = lambda: "UX-EMPTY-TEST"
+    assert client.get("/settings", headers=local).status_code == 403
+
+
+def test_import_summary_and_scope(client, monkeypatch):
+    from src.api import workspaces
+    monkeypatch.setattr(workspaces, "LOCAL_CODE", "UX-EMPTY-TEST")
+    local = {"X-StockGuard-Workspace": "local"}
+    files = {"file": ("suppliers.csv", b"code,name\nS01,First\nS01,Duplicate\nS02,\n")}
+    path = "/imports/suppliers"
+    preview = client.post(path, files=files, headers=local).json()
+    assert preview["ready"] and preview["report"]["duplicates_removed"] == 1
+    assert not client.get("/suppliers", headers=local).json()["rows"]
+    assert not client.get("/imports", headers=local).json()["rows"]
+    confirm = path+"?confirm_digest="+preview["digest"]
+    assert client.post(confirm, files=files).status_code == 403
+    assert client.post(confirm, files={"file": ("suppliers.csv", b"code,name\nS01,Changed\n")}, headers=local).status_code == 409
+    for index in range(2):
+        saved = client.post(confirm, files=files, headers=local).json()
+        assert (saved["inserted_count"], saved["updated_count"], saved["ignored_count"]) == (1-index,index,2)
+        rows = client.get("/suppliers", headers=local).json()["rows"]
+        assert len(rows) == 1 and rows[0]["name"] == "First"
+    assert len(client.get("/suppliers").json()["rows"]) == 3
+    monkeypatch.setattr(workspaces, "TEST_DB", "unavailable")
+    assert client.get("/settings", headers=local).status_code == 409
+    assert not client.get("/settings").json()["import_workspace"]

@@ -266,32 +266,39 @@ def test_load_demo_uci_into_mysql_idempotent(mysql_engine) -> None:
 
     engine = mysql_engine
     demo_store = initialize_database(engine)
-    session_factory = create_session_factory(engine)
+    # Run both reloads in savepoints so an existing UCI demo stays byte-for-byte intact.
+    from sqlalchemy.orm import sessionmaker
+    with engine.connect() as conn:
+        transaction = conn.begin()
+        session_factory = sessionmaker(bind=conn, expire_on_commit=False, join_transaction_mode="create_savepoint")
+        try:
+            res1 = load_demo_uci_into_mysql(session_factory, demo_store.id, processed_dir=pdir)
+            res2 = load_demo_uci_into_mysql(session_factory, demo_store.id, processed_dir=pdir)
 
-    res1 = load_demo_uci_into_mysql(session_factory, demo_store.id, processed_dir=pdir)
-    res2 = load_demo_uci_into_mysql(session_factory, demo_store.id, processed_dir=pdir)
+            assert res1["products_total"] == 35
+            assert res2["products_total"] == 35
 
-    assert res1["products_total"] == 35
-    assert res2["products_total"] == 35
+            with session_scope(session_factory) as session:
+                n_prod = session.execute(
+                    select(func.count(Product.id)).where(Product.store_id == demo_store.id)
+                ).scalar_one()
+                n_sup = session.execute(
+                    select(func.count(Supplier.id)).where(Supplier.store_id == demo_store.id)
+                ).scalar_one()
+                n_inv = session.execute(
+                    select(func.count(Inventory.id)).where(Inventory.store_id == demo_store.id)
+                ).scalar_one()
+                n_sales = session.execute(
+                    select(func.count(Sale.id)).where(Sale.store_id == demo_store.id)
+                ).scalar_one()
+                n_po = session.execute(
+                    select(func.count(PurchaseOrder.id)).where(PurchaseOrder.store_id == demo_store.id)
+                ).scalar_one()
+                assert n_prod == 35
+                assert n_sup == 3
+                assert n_inv == 35
+                assert n_sales == 19630
+                assert n_po == 7
 
-    with session_scope(session_factory) as session:
-        n_prod = session.execute(
-            select(func.count(Product.id)).where(Product.store_id == demo_store.id)
-        ).scalar_one()
-        n_sup = session.execute(
-            select(func.count(Supplier.id)).where(Supplier.store_id == demo_store.id)
-        ).scalar_one()
-        n_inv = session.execute(
-            select(func.count(Inventory.id)).where(Inventory.store_id == demo_store.id)
-        ).scalar_one()
-        n_sales = session.execute(
-            select(func.count(Sale.id)).where(Sale.store_id == demo_store.id)
-        ).scalar_one()
-        n_po = session.execute(
-            select(func.count(PurchaseOrder.id)).where(PurchaseOrder.store_id == demo_store.id)
-        ).scalar_one()
-        assert n_prod == 35
-        assert n_sup == 3
-        assert n_inv == 35
-        assert n_sales == 19630
-        assert n_po == 7
+        finally:
+            transaction.rollback()

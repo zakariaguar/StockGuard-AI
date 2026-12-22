@@ -23,7 +23,7 @@ from src.preprocessing import (IMPORT_SCHEMAS, commit_import_to_mysql, generate_
 from src.simulation import service as simulations
 from src.simulation.scenario import EXPERIMENTS
 from src.utils import config
-from . import schemas as dto
+from . import schemas as dto, workspaces
 from .output import output
 
 app = FastAPI(title="StockGuard AI • Local only", version="1.0")
@@ -31,7 +31,7 @@ api = APIRouter(prefix="/api/v1")
 origins = ["http://127.0.0.1:5173", "http://localhost:5173"]
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST"],
-                   allow_headers=["Content-Type"], allow_credentials=False)
+                   allow_headers=["Content-Type", "X-StockGuard-Workspace"], allow_credentials=False)
 
 
 def error(status, code, fields=None):
@@ -90,11 +90,18 @@ def store_code():
     return os.getenv("STOCKGUARD_LOCAL_STORE") or db.DEMO_STORE_CODE
 
 
-def context(sf=Depends(factory), code=Depends(store_code)):
+def context(request: Request, sf=Depends(factory), code=Depends(store_code)):
     with sf() as s:
         shop = s.scalar(select(db.Store).where(db.Store.code == code))
         if shop is None:
             raise HTTPException(404, "store_not_found")
+        scope = request.headers.get("x-stockguard-workspace")
+        if scope is not None:
+            if scope != "local" or code != db.DEMO_STORE_CODE or not shop.is_demo:
+                raise HTTPException(403, "invalid_workspace")
+            shop = workspaces.local_store(s)
+            if shop is None:
+                raise HTTPException(409, "workspace_unavailable")
         yield s, shop, sf
 
 
@@ -109,12 +116,13 @@ def health(ctx: Ctx):
 
 
 @api.get("/settings")
-def settings(ctx: Ctx):
+def settings(ctx: Ctx, code=Depends(store_code)):
     shop = ctx[1]
     # Namespace browser preferences without accepting a client-supplied store.
     database = ctx[0].get_bind().engine.url.database
     profile = hashlib.sha256(f"{database}:{shop.id}:{shop.code}".encode()).hexdigest()
-    return dict(profile=profile, presets={k: vars(v) for k, v in EXPERIMENTS.items()}, name=shop.name, currency=shop.currency, timezone=shop.timezone,
+    switchable = code == db.DEMO_STORE_CODE and workspaces.allow_switch(ctx[0], shop)
+    return dict(profile=profile, import_workspace=switchable, presets={k: vars(v) for k, v in EXPERIMENTS.items()}, name=shop.name, currency=shop.currency, timezone=shop.timezone,
                 demo=shop.is_demo, default_overstock_days=shop.default_overstock_days,
                 defaults=dto.Settings(), languages=["fr", "en"])
 
@@ -203,6 +211,28 @@ def reload_demo(ctx: Ctx, confirm: bool = False):
     return output(load_demo_uci_into_mysql(sf, store_id=sid))
 
 
+def missing_dependencies(session, store_id, validation):
+    """Check foreign references in the destination, never across stores."""
+    frame = validation.cleaned_df
+    if frame.empty:
+        return {}
+    missing = {}
+    for column, model, key, resource in (
+        ("supplier_code", db.Supplier, db.Supplier.code, "suppliers"),
+        ("sku", db.Product, db.Product.sku, "products"),
+    ):
+        if column not in frame or resource == validation.import_type:
+            continue
+        required = set(frame[column].dropna())
+        if not required:
+            continue
+        existing = set(session.scalars(select(key).where(model.store_id == store_id)))
+        absent = sorted(required - existing)
+        if absent:
+            missing[resource] = absent
+    return missing
+
+
 @api.post("/imports/{kind}")
 def upload(ctx: Ctx, kind: Kind, file: UploadFile, confirm_digest: str | None = None):
     s, shop, sf = ctx
@@ -211,21 +241,27 @@ def upload(ctx: Ctx, kind: Kind, file: UploadFile, confirm_digest: str | None = 
     raw = file.file.read(20_000_001)
     if len(raw) > 20_000_000:
         raise HTTPException(413, "upload_too_large")
-    digest = hashlib.sha256(f"{sid}/{kind}/{name}/".encode()+raw).hexdigest()
+    database = s.get_bind().engine.url.database
+    digest = hashlib.sha256(f"{database}/{sid}/{kind}/{name}/".encode()+raw).hexdigest()
     try:
         frame, ext = read_tabular_file(raw, filename=name)
         result = validate_and_clean_dataframe(frame, kind)
     except Exception:
         raise HTTPException(422, "invalid_file") from None
+    missing = missing_dependencies(s, sid, result)
     if confirm_digest is None:
-        return output(dict(report=result.to_report_dict(), preview=result.cleaned_df.head(10),
-                           ready=result.is_ready_to_commit and not shop.is_demo, digest=digest))
+        return output(dict(missing=missing, report=result.to_report_dict(), preview=result.cleaned_df.head(10),
+                           ready=result.is_ready_to_commit and not shop.is_demo and not missing, digest=digest))
     if shop.is_demo:
         raise HTTPException(403, "demo_preview_only")
     if digest != confirm_digest or not result.is_ready_to_commit:
         raise HTTPException(409, "preview_mismatch_or_invalid")
+    if missing:
+        raise HTTPException(409, "missing_dependencies")
     s.rollback()
-    return output(commit_import_to_mysql(sf, sid, result, name, ext))
+    saved = commit_import_to_mysql(sf, sid, result, name, ext)
+    # The importer counts duplicate file rows among rejected rows.
+    return output(dict(**vars(saved), ignored_count=result.rows_rejected))
 
 
 @api.post("/forecasts")

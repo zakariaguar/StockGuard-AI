@@ -37,6 +37,10 @@ $env:DB_NAME = 'stockguard_ai_test'
 
 Dans le second, lancer `npm.cmd --prefix frontend run dev` et ouvrir [StockGuard AI](http://127.0.0.1:5173/). Si FastAPI était déjà ouvert avant la mise à jour, le relancer pour charger les nouveaux contrats. Le [guide React](docs/REACT_MIGRATION.md) décrit l’import dans un magasin hors démo, les écritures explicites et les tests Chrome.
 
+## Importer ses fichiers de test
+
+Consulter le [parcours d’import de la phase 9.5](docs/REACT_MIGRATION.md#import-local-séparé-de-la-démo--phase-95). Sur une installation de test existante, `.\.venv\Scripts\python.exe -B -m scripts.prepare_import_store` prépare le magasin local dédié. Recharger ensuite [l’assistant](http://127.0.0.1:5173/data?tab=import) et contrôler la destination **Mon magasin**. La démo UCI reste séparée.
+
 ## Première installation uniquement
 
 1. Activer l'environnement virtuel : `.\.venv\Scripts\Activate.ps1`

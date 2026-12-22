@@ -48,6 +48,10 @@ export function Problem({error}:{error:Error|null}){
   const {t}=useLocale()
   if(!error)return null
   const msg:Record<string,string>={
+    missing_dependencies:t("Références manquantes. Relancez la validation pour vérifier les fichiers requis.","Missing references. Validate again to check required files."),
+    data_conflict:t("Conflit de données. Vérifiez les identifiants et les quantités du fichier.","Data conflict. Check file identifiers and quantities."),
+    demo_preview_only:t("La démo est protégée. Ouvrez Mon magasin.","The demo is protected. Open My store."),
+    workspace_unavailable:t("Magasin indisponible. Vérifiez la configuration de test.","Store unavailable. Check the test configuration."),
     invalid_file:t("Fichier illisible. Vérifiez le format CSV ou XLSX.","Unreadable file. Check CSV or XLSX format."),
     upload_too_large:t("Le fichier dépasse 20 Mo.","File exceeds 20 MB."),
     preview_mismatch_or_invalid:t("Fichier modifié. Recommencez la validation.","File changed. Validate again."),

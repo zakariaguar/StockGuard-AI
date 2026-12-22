@@ -23,7 +23,7 @@ Ouvrir [le tableau de bord](http://127.0.0.1:5173/) puis [les contrats OpenAPI](
 
 ## Frontières
 
-- Le préfixe est `/api/v1`. Usage individuel local uniquement. Les permissions du compte MySQL configuré s’appliquent. Pas de connexion utilisateur ni de protection pour un déploiement public. CORS limité aux deux origines locales du port 5173. Aucun en-tête ou paramètre de magasin côté client. La dépendance `store_code` utilise STOCKGUARD_LOCAL_STORE ou le code de démonstration. Elle pourra ultérieurement être remplacée par une résolution authentifiée.
+- Le préfixe est `/api/v1`. Usage individuel local uniquement. Les permissions du compte MySQL configuré s’appliquent. Pas de connexion utilisateur ni de protection pour un déploiement public. CORS limité aux deux origines locales du port 5173. Les identifiants de magasin envoyés par le client sont refusés. Le seul espace alternatif autorisé est décrit plus bas. La dépendance `store_code` utilise STOCKGUARD_LOCAL_STORE ou le code de démonstration. Elle pourra ultérieurement être remplacée par une résolution authentifiée.
 - La couche src/api valide avec Pydantic, limite les requêtes au magasin résolu et forme les réponses HTTP. Les erreurs de validation indiquent les champs. Les exceptions SQL ne renvoient pas les paramètres. JSON utilise des dates ISO et conserve les décimaux exacts sous forme de chaînes. Les codes d’erreur sont stables. /settings/validate ne change aucune donnée durable. Réappliquer les valeurs validées dans les requêtes suivantes.
 - src/application centralise les agrégats, les jointures produit/fournisseur, les échéances, les filtres et les appels des moteurs. Le vocabulaire bilingue est conservé séparément. Les deux anciens adaptateurs src/inventory/dashboard.py et src/evaluation/ui.py étaient exclusivement graphiques. Les moteurs dans ces répertoires ne changent pas.
 - frontend/src contient services HTTP, hooks TanStack Query, layouts, pages, composants au format shadcn/ui avec Radix et CVA, et l’adaptateur ECharts chargé à la demande. Pas de CSS repris de l'ancien client. Le verrou npm fixe les versions. Aucun secret ne doit être transmis à Vite.
@@ -67,7 +67,26 @@ Démarrer les serveurs comme indiqué plus haut. Relancer FastAPI après mise à
 
 ### Utiliser ses propres données
 
-Un magasin hors démo doit déjà exister. Dans le terminal de l’API, définir `$env:STOCKGUARD_LOCAL_STORE` avec son code, démarrer le serveur et recharger l’application. Contrôler le magasin affiché avant tout enregistrement. Ne jamais charger les fichiers UCI dans ce magasin. Leur chargement intégré exige la démo dédiée. Les fichiers personnels sont limités à l’aperçu dans la démo. Les essais Chrome hors démo utilisent des données temporaires de test indépendantes d’UCI.
+### Import local séparé de la démo · phase 9.5
+
+Sur une installation de test déjà initialisée, préparer une seule fois l’espace local. La commande est idempotente et vérifie la base réelle avant toute création. Depuis la racine dans PowerShell, lorsque le port 8000 est libre, exécuter
+
+```powershell
+$env:DB_NAME = "stockguard_ai_test"
+$env:STOCKGUARD_LOCAL_STORE = "DEMO-STORE-01"
+.\.venv\Scripts\python.exe -B -m scripts.prepare_import_store
+.\.venv\Scripts\python.exe -B -m uvicorn src.api.main:app --host 127.0.0.1 --port 8000
+```
+
+1. Ouvrir [Données et catalogue → Importation](http://127.0.0.1:5173/data?tab=import). Vérifier que le panneau indique **Importer dans · Mon magasin**. Le bandeau supérieur peut encore indiquer la démo pendant l’aperçu.
+2. Sélectionner le type et déposer le fichier CSV ou XLSX. **Prévisualiser et valider** lit les références dans le magasin destinataire. L’aperçu et l’annulation n’écrivent rien. Les doublons du fichier font partie des rejets.
+3. Si un code est absent, importer le fichier Fournisseurs ou Produits indiqué, puis valider à nouveau. Les commandes nécessitent le produit et, si renseigné, le fournisseur. Les ventes et stocks nécessitent le produit. Le lot reste bloqué tant qu’une dépendance manque.
+4. Cliquer sur **Confirmer l’importation**, relire la destination puis **Enregistrer dans Mon magasin**. La transaction regroupe le journal et les écritures. La confirmation revérifie le fichier et les dépendances. Le bilan donne les créations, les mises à jour et les lignes ignorées. Un fichier identique met à jour les mêmes clés et ajoute une entrée au journal.
+5. Utiliser **Voir** pour contrôler le catalogue. Le choix du magasin dure dans l’onglet, y compris après actualisation. **Voir la démo UCI** et **Ouvrir Mon magasin** permettent de changer de vue. Un nouvel onglet peut démarrer sur la démo.
+
+Le serveur limite l’en-tête `X-StockGuard-Workspace` à la valeur fixe `local`, uniquement depuis la configuration de démonstration de `stockguard_ai_test`. La destination est le magasin réservé `LOCAL-IMPORTS`, hors démo et sans propriétaire. Aucun identifiant de magasin libre. Usage local individuel. Cet espace est partagé par les navigateurs de cette installation. Utiliser des fichiers de test sans données confidentielles.
+
+Pour une autre installation avec un magasin hors démo existant, le serveur conserve son paramètre `STOCKGUARD_LOCAL_STORE`. La démo elle-même refuse les confirmations personnelles. La consultation de ses ventes et produits reste disponible indépendamment du catalogue d’import.
 
 Importer les fournisseurs avant les produits qui les référencent, puis les ventes, le stock et les éventuelles commandes en cours. La colonne facultative `last_counted_at` du fichier de stock reçoit la date réelle du comptage au format AAAA-MM-JJ. Sans date, une création utilise la date du serveur et une mise à jour conserve le comptage précédent. Hors démo, les calculs F3 à F9 exigent un comptage aligné sur la dernière vente et des prévisions à jour. En cas de décalage, vérifier les données à la source. Le journal des imports liste les lots réellement enregistrés.
 
@@ -91,3 +110,7 @@ npm.cmd --prefix frontend run build
 ```
 
 Le premier parcours ouvre les dix pages sur une instance locale temporaire servant le build et FastAPI. Le second vérifie un magasin hors démo, l’import, l’entraînement F2, le calendrier et le simulateur. Les transactions sont annulées sur `stockguard_ai_test`. Le pilote utilise un profil Chrome éphémère. Pour enregistrer les captures des dix pages, passer un dossier de sortie suivi de `ABCD` à la place de `I`. Les captures restent locales. Pour le contrôle complémentaire de la page d’accueil et de F7 avec Vite, avec les ports 5173 et 8000 libres, exécuter `.\.venv\Scripts\python.exe -B -m scripts.check_react`.
+
+### Preuve de persistance F1 dans MySQL
+
+Après le build, lancer `.\.venv\Scripts\python.exe -B -m scripts.check_imports .\captures-f1` avec un dossier de sortie externe au dépôt de préférence. Ce contrôle crée volontairement un magasin QA distinct dans `stockguard_ai_test`, utilise Chrome et FastAPI, puis conserve les imports validés pour inspection. Il ne cible ni le magasin local ni la démo. Une connexion MySQL indépendante vérifie les identifiants avant et après les aperçus, les annulations, les confirmations et les réimports. Les captures et `mysql.json` sont écrits dans le dossier choisi.

@@ -22,7 +22,7 @@ export default function Settings(){
         <Panel title={t("Magasin","Store")} tools={<Store className="orange" size={18}/>}>
           <b>{shop.demo?demo:shop.name}</b>
           <Facts items={[[t("Devise","Currency"),shop.currency],[t("Fuseau","Time zone"),shop.timezone],[t("Couverture","Cover"),n(shop.default_overstock_days,0,day)]]}/>
-          <p>{shop.demo?t("Ventes UCI observées. Stocks, coûts et délais simulés. Imports personnels en aperçu uniquement.","Observed UCI sales. Simulated stock, costs and lead times. Personal uploads are preview only."):t("Données du magasin actif uniquement.","Active store data only.")}</p>
+          <p>{shop.demo?t("Ventes UCI observées. Stocks, coûts et délais simulés. Les imports personnels vont dans un magasin séparé.","Observed UCI sales. Simulated stock, costs and lead times. Personal imports use a separate store."):t("Données du magasin actif uniquement.","Active store data only.")}</p>
         </Panel>
         <Panel title={t("Affichage","Appearance")}>
           <Field label={t("Langue","Language")}><select value={en?"en":"fr"} onChange={toggleLanguage}><option value="fr">Français</option><option value="en">English</option></select></Field>

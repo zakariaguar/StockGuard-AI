@@ -1,10 +1,11 @@
-import {useMemo,useState} from "react"
+import {useEffect,useMemo,useRef,useState} from "react"
 import {Link} from "react-router-dom"
 import {useMutation,useQueryClient} from "@tanstack/react-query"
 import {ArrowRight,Download,UploadCloud} from "lucide-react"
 import {useStore} from "@/layouts/Root"
 import {useLocale} from "@/lib/locale"
-import {request} from "@/services/api"
+import {useSearchParams} from "react-router-dom"
+import {request,selectWorkspace} from "@/services/api"
 import {Drawer,Loading} from "@/components/Controls"
 import {type Row,Page,Panel,Grid,Stats,Field,Facts,Tabs,Problem,QueryState,useList,post,Refresh} from "@/components/Business"
 
@@ -40,22 +41,41 @@ function useFields(){
   return {names,label,value,cols,issue}
 }
 
-function Importer(){
+function Importer({browse}:{browse:(index:number)=>void}){
   const {shop}=useStore()
   const {t,n}=useLocale()
   const {names,cols,issue}=useFields()
+  const target=shop.import_workspace?t("Mon magasin","My store"):shop.name
+  const [confirming,ask]=useState(false)
   const [kind,pick]=useState(0),[file,setFile]=useState<File>()
   const qc=useQueryClient()
   const key=paths[kind].replace("-","_")
   const send=(digest?:string)=>{
     const body=new FormData()
     body.append("file",file!)
-    return request<Row>("/imports/"+key+(digest?"?confirm_digest="+digest:""),{method:"POST",body})
+    return request<Row>("/imports/"+key+(digest?"?confirm_digest="+digest:""),{method:"POST",body},!!shop.import_workspace)
   }
   const preview=useMutation({mutationFn:()=>send()})
-  const save=useMutation({mutationFn:()=>send(preview.data!.digest),onSuccess:()=>qc.invalidateQueries()})
+  const save=useMutation({
+    mutationFn:()=>send(preview.data!.digest),
+    onSuccess:async()=>{
+      if(shop.demo&&shop.import_workspace){
+        await qc.cancelQueries()
+        selectWorkspace(true)
+        qc.removeQueries({type:"inactive"})
+      }
+      await qc.invalidateQueries()
+    }
+  })
   const demo=useMutation({mutationFn:()=>post("/imports/demo?confirm=true",{}),onSuccess:()=>qc.invalidateQueries()})
   const result=preview.data,report=result?.report,saved=save.data
+  const summary=useRef<HTMLDivElement>(null)
+  useEffect(()=>{
+    const el=summary.current
+    if(el && el.getBoundingClientRect().bottom+(saved?245:120)>window.innerHeight){
+      el.scrollIntoView({block:"center"})
+    }
+  },[result,saved])
   const pending=preview.isPending||save.isPending||demo.isPending
   const reset=(f?:File)=>{setFile(f);preview.reset();save.reset();demo.reset()}
   const step=saved?6:result?.ready?5:result?4:file?3:2
@@ -65,22 +85,43 @@ function Importer(){
         <span key={i} className={i===step?"current":""}><i>0{i+1}</i>{s}</span>)}</div>
       <hr/><p>{t("Commencez par les fournisseurs et les produits. Utilisez leurs références pour les stocks, les ventes et les commandes.","Start with suppliers and products. Use their codes for stock, sales and purchase orders.")}</p>
     </Panel>
-    <div className="stack"><Panel title={t("Importer dans","Import into")+" · "+shop.name} tools={<a className="btn" href={"/api/v1/templates/"+key} download><Download size={15}/>{t("Modèle CSV","CSV template")}</a>}>
-      {shop.demo&&<div className="notice">{t("Magasin UCI · Aperçu uniquement. Les fichiers personnels sont réservés aux magasins hors démo.","UCI store · Preview only. Personal files can only be saved outside the demo.")}</div>}
+    <div className="stack"><Panel title={t("Importer dans","Import into")+" · "+target} tools={<a className="btn" href={"/api/v1/templates/"+key} download><Download size={15}/>{t("Modèle CSV","CSV template")}</a>}>
+      {shop.demo&&<div className="notice">{shop.import_workspace?
+        t("La démo UCI reste intacte. La validation et l’enregistrement utilisent Mon magasin. Après confirmation, son catalogue s’ouvrira dans cet onglet.","The UCI demo stays intact. Validation and saving use My store. This tab will switch to that store after confirmation."):
+        t("Démo UCI protégée · aperçu seul. Lancez FastAPI sur stockguard_ai_test et préparez Mon magasin pour activer les imports.","Protected UCI demo · preview only. Run FastAPI on stockguard_ai_test and prepare My store to enable imports.")}</div>}
       <Field label={t("Type de données","Data type")}><select disabled={pending} value={kind} onChange={e=>{pick(+e.target.value);reset()}}>{names.slice(0,5).map((x,i)=><option key={x} value={i}>{x}</option>)}</select></Field>
       {key==="inventory"&&<p>{t("Indiquez la date réelle de comptage dans last_counted_at (AAAA-MM-JJ). Les projections exigent la même date que la dernière vente.","Enter the actual count date in last_counted_at (YYYY-MM-DD). Projections require it to match the last sale date.")}</p>}
       <label className="dropzone"><UploadCloud className="blue" size={30}/><b>{file?.name||t("Déposez un fichier ou cliquez pour parcourir","Drop a file or click to browse")}</b>
-        <small>CSV · Excel (.xlsx) · 20 MB</small><input key={key} type="file" accept=".csv,.xlsx" disabled={pending} onChange={e=>reset(e.target.files?.[0])}/></label>
+        <small>CSV · Excel (.xlsx) · 20 MB</small><input key={key} type="file" accept=".csv,.xlsx" disabled={pending} onChange={e=>{reset(e.target.files?.[0]);e.target.value=""}}/></label>
       <div className="row wrap"><small>{t("Les doublons conservent la première ligne valide.","The first valid row is kept for duplicates.")}</small>
         <button className="btn primary" disabled={!file||pending||!!saved} onClick={()=>{save.reset();preview.mutate()}}>{t("Prévisualiser et valider","Preview and validate")}<ArrowRight size={15}/></button></div>
       <Problem error={preview.error||save.error||demo.error}/>
       {pending&&<Loading/>}
     </Panel>
-    {report&&<><Stats items={[[t("Lignes","Rows"),n(report.rows_total)],[t("Valides","Valid"),n(report.rows_valid)],[t("Rejetées","Rejected"),n(report.rows_rejected)],[t("Dont doublons","Incl. duplicates"),n(report.duplicates_removed)]]}/>
+    {report&&<>
+      <div ref={summary} aria-live="polite"><Stats items={[[t("Lignes","Rows"),n(report.rows_total)],[t("Valides","Valid"),n(report.rows_valid)],[t("Rejetées","Rejected"),n(report.rows_rejected)],[t("Dont doublons","Incl. duplicates"),n(report.duplicates_removed)]]}/></div>
+      {Object.entries(result.missing??{}).map(([resource,values])=>
+        <div className="notice" role="alert" key={resource}>
+          <b>{resource==="suppliers"?t("Importez d’abord le fichier Fournisseurs.","Import the Suppliers file first."):t("Importez d’abord le fichier Produits.","Import the Products file first.")}</b>
+          <p>{t("Références absentes de","Missing references in")} {target} · {(values as string[]).slice(0,15).join(", ")}{(values as string[]).length>15?" …":""}</p>
+        </div>)}
+      {result.ready&&!saved&&<button className="btn primary confirm-import" disabled={pending} onClick={()=>ask(true)}>
+        {t("Confirmer l'importation","Confirm import")} · {n(report.rows_valid)} → {target}</button>}
+      {confirming&&<Drawer title={t("Confirmer l'importation","Confirm import")} close={()=>ask(false)}>
+        <p>{t("Destination","Destination")} · <b>{target}</b></p>
+        <p>{file?.name} · {names[kind]}</p>
+        <Stats items={[[t("À enregistrer","To save"),n(report.rows_valid)],[t("Ignorées","Ignored"),n(report.rows_rejected)]]}/>
+        <p>{t("Les références existantes seront mises à jour. Cette action enregistre les lignes valides dans MySQL.","Existing records will be updated. This saves valid rows to MySQL.")}</p>
+        <button className="btn primary commit-import" disabled={pending} onClick={()=>{ask(false);save.mutate()}}>{t("Enregistrer dans","Save to")} {target}</button>
+        <button className="btn cancel-import" onClick={()=>ask(false)}>{t("Annuler","Cancel")}</button>
+      </Drawer>}
+      {saved&&<Panel cls="import-receipt" title={t("Importation réussie","Import successful")+" · "+target+" #"+saved.import_id}>
+        <Stats items={[[t("Insérées","Inserted"),n(saved.inserted_count)],[t("Mises à jour","Updated"),n(saved.updated_count)],[t("Ignorées","Ignored"),n(saved.ignored_count??saved.rows_rejected)]]}/>
+        <div className="row wrap"><small role="status">{t("Enregistrement MySQL confirmé.","Saved to MySQL.")}</small>
+        <button className="btn primary view-import" onClick={()=>browse(kind+1)}>{t("Voir","View")} · {names[kind]}</button></div>
+      </Panel>}
       {!!result.preview.length&&<Grid title={t("Aperçu · 10 premières lignes","Preview · first 10 rows")} rows={result.preview} cols={cols(Object.keys(result.preview[0]))}/>}
       {!!report.errors.length&&<Grid title={t("Erreurs","Errors")} file="errors" rows={report.errors} cols={[["row",t("Ligne","Row")],["error",t("Motif","Reason"),r=><span style={{whiteSpace:"normal"}}>{issue(r.error)}</span>]]}/>}
-      {result.ready&&!saved&&<button className="btn primary" disabled={pending} onClick={()=>{if(confirm(t("Insérer ou mettre à jour uniquement les lignes valides dans ce magasin ?","Insert or update valid rows only in this store?")))save.mutate()}}>{t("Confirmer l’import","Confirm import")} · {report.rows_valid}</button>}
-      {saved&&<Panel title={t("Import enregistré","Import saved")+" #"+saved.import_id}><Stats items={[[t("Insérées","Inserted"),n(saved.inserted_count)],[t("Modifiées","Updated"),n(saved.updated_count)],[t("Rejetées","Rejected"),n(saved.rows_rejected)]]}/></Panel>}
     </>}
     {shop.demo&&<details><summary>{t("Maintenance de la démo UCI","UCI demo maintenance")}</summary>
       <button className="btn" disabled={pending} onClick={()=>{if(confirm(t("Réimporter les cinq jeux UCI préparés dans la démo ? Les lignes existantes seront actualisées.","Reload all five prepared UCI files in the demo? Existing rows will be updated.")))demo.mutate()}}>{t("Recharger les données UCI","Reload UCI data")}</button>
@@ -121,9 +162,15 @@ function Browse({index}:{index:number}){
 }
 export default function Catalogue(){
   const {t,nav}=useLocale()
-  const [tab,change]=useState(1)
+  const [params,setParams]=useSearchParams()
+  const {shop}=useStore()
+  const tabs=["import",...paths]
+  const tab=Math.max(0,tabs.indexOf(params.get("tab")||"products"))
+  const change=(i:number)=>setParams({tab:tabs[i]})
   const {names}=useFields()
-  return <Page title={nav[1]} sub={t("Sources, qualité des données et historique","Sources, data quality and history")} period={false}>
+  return <Page title={nav[1]} sub={t("Sources, qualité des données et historique","Sources, data quality and history")} period={false} tools={shop.import_workspace&&
+    <button className="btn switch-workspace" onClick={()=>{selectWorkspace(shop.demo);window.location.assign("/data")}}>
+      {shop.demo?t("Ouvrir Mon magasin","Open My store"):t("Voir la démo UCI","View UCI demo")}</button>}>
     <Tabs options={[t("Importation","Import"),...names]} active={tab} change={change}/>
-    {tab?<Browse key={tab} index={tab-1}/>:<Importer/>}</Page>
+    {tab?<Browse key={tab} index={tab-1}/>:<Importer browse={change}/>}</Page>
 }
