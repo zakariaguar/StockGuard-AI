@@ -127,3 +127,7 @@ $env:DB_NAME = "stockguard_ai_test"
 Avec POST /api/v1/explainability, choisir 20724, 30 jours, D, 3 500 et l’expérience Budget +10 %. Passer au niveau technique pour lire les preuves. Avec POST /api/v1/comparison, comparer les trois politiques et H, puis choisir Backtesting et deux fenêtres. Prévoir plusieurs minutes pour le réentraînement. Les exports CSV et JSON restent locaux. Aucune commande passée.
 
 Lire [les règles F8](docs/EXPLAINABILITY_MODEL.md) et [le protocole, les résultats et la synthèse jury](docs/STRATEGY_COMPARISON.md). WAPE UCI de 85,01 %. Avantage prospectif conditionnel et aucune amélioration du service historique sur les deux fenêtres comparées aux règles simples.
+
+## Architecture et part de Python
+
+L’[audit des langages](docs/AUDIT_LANGAGES.md) détaille les traitements de FastAPI et React, les mesures avant et après refactorisation avec et sans tests, les limites de l’estimation Linguist et les vérifications scientifiques.

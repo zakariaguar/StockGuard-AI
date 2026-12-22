@@ -3,10 +3,10 @@ import {useQuery,useMutation,useQueryClient} from "@tanstack/react-query"
 import {Link,useSearchParams} from "react-router-dom"
 import {Play} from "lucide-react"
 import {useLocale} from "@/lib/locale"
-import {useTheme} from "@/lib/theme"
+import {DemandChart} from "@/components/Demand"
 import {useStore} from "@/layouts/Root"
 import {request} from "@/services/api"
-import {type Row,Panel,Page,Stats,Grid,Product,Field,Numeric,useList,QueryState,Problem,Export,Plot,post} from "@/components/Business"
+import {type Row,Panel,Page,Stats,Grid,Product,Field,Numeric,useList,QueryState,Problem,Export,post} from "@/components/Business"
 
 export function useModel(){
   const {t}=useLocale()
@@ -26,25 +26,22 @@ export function Scores({scores,periods,model}:{scores:Row;periods?:string[];mode
 }
 
 export default function Forecasts(){
-  const {n,dt,t,nav}=useLocale(),{colors:c}=useTheme()
+  const {n,dt,t,nav}=useLocale()
   const {h,shop}=useStore()
   const [params]=useSearchParams()
   const products=useList("products"),qc=useQueryClient(),name=useModel()
   const [choice,pick]=useState(params.get("sku")||""),[run,choose]=useState("")
   const [all,scope]=useState(false),[validation,setV]=useState(30),[test,setT]=useState(30)
   const sku=choice||products.data?.[0]?.sku||""
-  const series=useQuery({queryKey:["series",sku,h,run],enabled:!!sku,queryFn:({signal})=>request<Row>("/forecasts/series?"+new URLSearchParams({sku,horizon:String(h),...(run?{run_id:run}:{})}),{signal})})
+  const series=useQuery({queryKey:["series",sku,h,run,shop.defaults.wape],enabled:!!sku,queryFn:({signal})=>request<Row>("/forecasts/series?"+new URLSearchParams({sku,horizon:String(h),wape:String(shop.defaults.wape),...(run?{run_id:run}:{})}),{signal})})
   const train=useMutation({mutationFn:()=>post("/forecasts",{confirm:true,validation_days:validation,test_days:test,...(all?{}:{skus:[sku]})}),onSuccess:()=>{choose("");qc.invalidateQueries()}})
   const audit=useMutation({mutationFn:()=>post("/explainability",{sku,horizon:h})})
   const d=series.data
   const rows:Row[]=d?.rows||[],first=rows[0],past=t("Ventes observées","Observed sales"),future=t("Prévision","Forecast")
-  const observed:Row[]=(d?.observed||[]).filter((r:Row)=>!first||r.sale_date.slice(0,10)<first.target_date)
-  const dates=[...observed.map(r=>r.sale_date.slice(0,10)),...rows.map(r=>r.target_date)]
   const fresh=d&&train.data?.run_id===d.run_id?train.data?.results.find((r:Row)=>r.sku===sku):null
   const checked=audit.data?.sku===sku&&audit.data?.run===d?.run_id&&audit.data?.horizon===h?audit.data?.Prévision:null
   const scores=fresh?.validation_benchmarks||checked?.validation
   const periods=fresh?["train","val","test"].flatMap(k=>[fresh[k+"_start_date"],fresh[k+"_end_date"]]):checked?.periods
-  const wape=first?.wape==null?null:Number(first.wape)*100
   return <Page title={t("Prévision de la demande","Demand forecasting")} sub={t("Ventes observées et projections récursives","Observed sales and recursive forecasts")}>
     <QueryState q={products}/>
     {products.data&&!products.data.length?<Link className="btn" to="/data">{nav[1]}</Link>:<div className="workbench">
@@ -64,14 +61,10 @@ export default function Forecasts(){
       <div className="stack">{sku&&<QueryState q={series}/>}
       {d&&<><Panel title={sku+" · "+name(first?.model_name)} cls="tall" tools={<div className="grouped"><i className="swatch"/>{past}<i className="swatch projection"/>{future}</div>}>
         <div className="row wrap"><span className="hero-number">{n(d.totals[h],1,"u.")}</span><code>{d.run_id}</code></div>
-        {dates.length?<Plot label={nav[5]} options={{grid:{left:47,right:15,top:12,bottom:30},xAxis:{type:"category",data:dates,boundaryGap:false,axisLabel:{formatter:(v:string)=>dt(v),hideOverlap:true}},yAxis:{type:"value"},
-          tooltip:{trigger:"axis",renderMode:"richText",confine:true,valueFormatter:(v:number)=>n(v,2,"u.")},
-          series:[{name:past,type:"line",showSymbol:false,data:observed.map(r=>r.quantity_sold),areaStyle:{color:c.salesFill}},
-          {name:future,type:"line",showSymbol:false,data:[...observed.map(()=>null),...rows.map(r=>r.predicted_qty)],areaStyle:{color:c.demandFill},
-          markLine:first?{symbol:"none",label:{show:false},lineStyle:{color:c.boundary},data:[{xAxis:first.target_date}]}:undefined}]}}/>:<p>{t("Historique indisponible","History unavailable")}</p>}
+        {d.chart.dates.length?<DemandChart chart={d.chart} past={past} future={future} digits={2} label={nav[5]}/>:<p>{t("Historique indisponible","History unavailable")}</p>}
         {!first?<p>{t("Aucune prévision enregistrée.","No saved forecast.")}</p>:<>
-          <Stats items={[["MAE · Test",n(first.mae,2)],["RMSE · Test",n(first.rmse,2)],["WAPE · Test",n(wape,2,"%")]]}/>
-          {(wape==null||wape>=shop.defaults.wape)&&<div className="notice">{t("Fiabilité faible ou inconnue. Vérifiez la demande avant tout achat.","Low or unknown reliability. Review demand before purchasing.")}</div>}</>}
+          <Stats items={[["MAE · Test",n(first.mae,2)],["RMSE · Test",n(first.rmse,2)],["WAPE · Test",n(d.wape_percent,2,"%")]]}/>
+          {d.warning_wape&&<div className="notice">{t("Fiabilité faible ou inconnue. Vérifiez la demande avant tout achat.","Low or unknown reliability. Review demand before purchasing.")}</div>}</>}
       </Panel>
       {scores?<Scores scores={scores} periods={periods} model={first?.model_name}/>:first&&<Panel title={t("Comparaison des modèles","Compare models")}><p>{t("Seul le test du gagnant est archivé. Reconstituer la validation standard du dernier calcul peut prendre du temps.","Only the winner’s test is archived. Rebuilding standard validation for the latest run may take time.")}</p>
         {d.run_id===d.runs[0]&&<button className="btn" disabled={train.isPending||audit.isPending} onClick={()=>audit.mutate()}>{audit.isPending?t("Vérification…","Checking…"):t("Vérifier le classement","Verify ranking")}</button>}

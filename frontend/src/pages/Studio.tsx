@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { ArrowLeft, CircleAlert, Play, RotateCcw, Settings2, Gauge, ChartNoAxesCombined } from "lucide-react"
 import { Link } from "react-router-dom"
@@ -9,11 +9,10 @@ import { request } from "@/services/api"
 import { cases, factors, type Factor, type Shock, type Simulation } from "@/lib/domain"
 import { Strategies } from "@/components/Insights"
 import { Period } from "@/components/Controls"
-import { Export, useList, Field, QueryState } from "@/components/Business"
+import { Export, Weights, validWeights, Plot, useList, Field, QueryState } from "@/components/Business"
 import { Archive } from "@/components/Planner"
 import { Button } from "@/components/ui/button"
 
-const Chart=lazy(()=>import("@/components/Chart"))
 const bounds={demand:[-100,500],delay:[0,365],budget:[-100,500],cost:[-99,500]}
 
 function Comparison({result:r,body}:{result:Simulation;body:string}){
@@ -74,7 +73,7 @@ function Comparison({result:r,body}:{result:Simulation;body:string}){
     <div className="pair">{options.map((option,i)=><section className="panel" key={i}>
       <h2>{i?t("Demande satisfaite","Demand served"):t("Dépenses et budget","Spend and budget")}</h2>
       <small>{i?t("Service sur 100 %","Fill rate out of 100%"):t("Fond gris = budget disponible","Grey track = available budget")}</small>
-      <Suspense fallback={<div className="chart skeleton"/>}><Chart options={option} label={i?t("Service","Fill rate"):"Budget"}/></Suspense>
+      <Plot options={option} label={i?t("Service","Fill rate"):"Budget"}/>
     </section>)}</div>
     <section className="panel stack">
       <h2>{t("Conséquences de l’adaptation","Impact of adapting the order")}</h2>
@@ -124,8 +123,7 @@ export default function Studio(){
   const q=useMutation({networkMode:"always",mutationFn:(body:string)=>request<Simulation>("/simulation",{
     method:"POST",headers:{"Content-Type":"application/json"},body
   }),onSuccess:()=>qc.invalidateQueries({queryKey:["history","simulation"]})})
-  const sum=weights.reduce((a,b)=>a+b,0)
-  const invalid=strategy==="D"&&sum!==100
+  const invalid=strategy==="D"&&!validWeights(weights)
   const dirty=q.variables!==payload
   function selectPreset(i:number){
     pick(i);setScope("all");edit(false);setShock(shop.presets["E"+i])
@@ -155,8 +153,7 @@ export default function Studio(){
           <label className="field">{t("Stratégie","Strategy")}<select value={strategy} onChange={e=>choose(e.target.value)}>
             {[t("Marge","Margin"),t("Pertes minimales","Minimum losses"),t("Priorité","Priority"),t("Objectifs équilibrés","Balanced objectives")].map((v,i)=><option value={"ABCD"[i]} key={i}>{"ABCD"[i]} · {v}</option>)}</select></label>
           {strategy==="D"&&<details><summary>{t("Pondérations","Weights")} <span className="mono">{weights.join(" / ")} ▾</span></summary>
-            <div className="fields weights">{weights.map((w,i)=><label key={i}>{[t("Marge","Margin"),"Service",t("Priorité","Priority")][i]} %
-              <input type="number" min={0} max={100} required value={w} onChange={e=>adjust(weights.map((v,k)=>k===i?Number(e.target.value):v))}/></label>)}</div></details>}
+            <Weights cls="fields weights" values={weights} change={adjust}/></details>}
           {invalid&&<p role="alert" className="yellow">{t("Les poids doivent totaliser 100 %.","Weights must add up to 100%.")}</p>}
           <hr/><h3 className="icon-label"><Gauge size={16} className="orange"/>{t("Perturbations","Disruptions")}</h3>
           <div className="fields">{factors.map((k,i)=><label key={k}>{shocks[i]} ({k==="delay"?day:"%"})

@@ -1,15 +1,13 @@
-import { useState, Suspense, lazy } from "react"
+import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useStore } from "@/layouts/Root"
 import { useTheme } from "@/lib/theme"
 import { useLocale } from "@/lib/locale"
-import { type Item, type Value, filterItems } from "@/lib/domain"
-import { request } from "@/services/api"
+import { bySku } from "@/lib/domain"
 import { Drawer, Loading, Failure } from "./Controls"
+import { type Portfolio, ProjectionCells, DeliveryTrack, usePortfolio } from "./Portfolio"
+import { Plot, post } from "./Business"
 
-const Chart=lazy(()=>import("./Chart"))
-type Stock=Item & {arrival?:string}
-type Portfolio={rows:Stock[];paths:Record<string,{date:string;remaining:Value;lost:Value}[]>}
 type Policy={policy:string;service:number|null;spent:number;margin:number;feasible:boolean}
 
 function PortfolioView({data,select}:{data:Portfolio;select:(sku:string)=>void}){
@@ -20,12 +18,10 @@ function PortfolioView({data,select}:{data:Portfolio;select:(sku:string)=>void})
   const names=[t("Risque","Risk"),t("Capital","Capital"),t("Livraisons","Receipts")]
   const rows=data.rows.filter(r=>r.run)
   const days=data.paths[rows[0]?.sku]||[]
-  const excess=filterItems(rows.filter(r=>!!r.excess),"","","capital",-1)
-  const orders=rows.filter(r=>r.order_qty&&r.order_date&&r.arrival)
-    .sort((a,b)=>a.order_date!.localeCompare(b.order_date!))
-  const sorted=filterItems(rows,"","","risk",1)
+  const excess=bySku(rows,data.views.overstock).filter(r=>r.excess)
+  const orders=bySku(rows,data.views.replenishment).filter(r=>r.order_qty&&r.order_date&&r.arrival)
+  const sorted=bySku(rows,data.views.stockouts)
   const end=days.at(-1)?.date
-  const ticks=[rows[0]?.origin,...days.map(d=>d.date)]
   return <>
     <div className="segments">{names.map((name,i)=><button key={i} aria-pressed={i===tab} onClick={()=>set(i)}>{name}</button>)}</div>
     <small>{dt(rows[0]?.origin,true)} — {dt(end,true)} · {h} {day} · {n(rows.length)} SKU</small>
@@ -35,11 +31,7 @@ function PortfolioView({data,select}:{data:Portfolio;select:(sku:string)=>void})
       <label className="row">{dt(days[date]?.date,true)}<input aria-label={t("Jour","Day")} type="range" value={date} min={0} max={days.length-1} onChange={e=>pick(+e.target.value)}/></label>
       <small>{t("× épuisé · − sous le seuil · + au seuil ou au-dessus","× depleted · − below safety · + at or above safety")}</small>
       {sorted.map(r=><button key={r.sku} className="matrix" title={r.name} onClick={()=>select(r.sku)}>
-        <code>{r.sku}</code><span>{data.paths[r.sku].map((d,i)=>{
-          const v=Number(d.remaining)
-          return <i key={i} title={dt(d.date)+" · "+n(d.remaining,1)} data-active={i===date}
-            className={v===0?"red":v<r.safety?"yellow":"green"}>{v===0?"×":v<r.safety?"−":"+"}</i>
-        })}</span><b>{n(data.paths[r.sku][date]?.remaining,1)}</b>
+        <code>{r.sku}</code><ProjectionCells days={data.paths[r.sku]} active={date} name={r.name}/><b>{n(data.paths[r.sku][date]?.remaining,1)}</b>
       </button>)}</>:tab===1?<><h2>{t("Capital excédentaire","Excess capital")} · {money}</h2>
       {excess.length?excess.map(r=><button className="stack rank" key={r.sku} onClick={()=>select(r.sku)}>
         <span className="row"><code>{r.sku}</code><span className="name">{r.name}</span><b>{n(r.capital,2)}</b></span>
@@ -50,7 +42,7 @@ function PortfolioView({data,select}:{data:Portfolio;select:(sku:string)=>void})
         {!orders.length&&<p>{t("Aucune commande proposée","No orders proposed")}</p>}
         {orders.map(r=><button className="stack rank" key={r.sku} title={r.name} onClick={()=>select(r.sku)}>
           <span className="row"><code>{r.sku}</code>{dt(r.order_date)} → {dt(r.arrival)}<b>{n(r.order_qty,0,"u.")}</b></span>
-          <span className="track">{ticks.map(d=><i key={d} className={d===r.arrival?"green":d===r.order_date?"orange":d!>r.order_date!&&d!<r.arrival!?"blue":""}/>)}</span>
+          <DeliveryTrack row={r} days={days}/>
         </button>)}</>}
   </>
 }
@@ -58,8 +50,7 @@ function PortfolioView({data,select}:{data:Portfolio;select:(sku:string)=>void})
 export function Insights({close,select}:{close:()=>void;select:(sku:string)=>void}){
   const {t}=useLocale()
   const {h,shop}=useStore()
-  const q=useQuery({queryKey:["portfolio",h,shop.defaults],staleTime:0,queryFn:({signal})=>request<Portfolio>("/replenishment",{
-    method:"POST",headers:{"Content-Type":"application/json"},signal,body:JSON.stringify({...shop.defaults,horizon:h,record_alerts:false})})})
+  const q=usePortfolio("replenishment",{...shop.defaults,horizon:h})
   return <Drawer close={close} title={t("Analyse du stock","Stock analysis")}>
     {q.isFetching?<Loading/>:q.isError||!q.data?<Failure retry={q.refetch}/>:<PortfolioView data={q.data} select={select}/>}
   </Drawer>
@@ -71,9 +62,9 @@ export function Strategies({body,close}:{body:string;close:()=>void}){
   const {money}=useStore()
   const {colors}=useTheme()
   const {budget,horizon,strategy,weights}=JSON.parse(body)
-  const args=JSON.stringify({budget,horizon,strategy,weights})
-  const q=useQuery({queryKey:["comparison",args],retry:false,queryFn:({signal})=>request<{totals:Policy[]}>("/comparison",{
-    method:"POST",headers:{"Content-Type":"application/json"},body:args,signal})})
+  const args={budget,horizon,strategy,weights}
+  const q=useQuery({queryKey:["comparison",args],retry:false,
+    queryFn:({signal})=>post<{totals:Policy[]}>("/comparison",args,signal)})
   const labels=[t("Service","Fill rate"),t("Dépenses","Spend"),t("Marge estimée","Estimated margin")]
   const [metric,set]=useState(0)
   const key=(["service","spent","margin"] as const)[metric]
@@ -91,7 +82,7 @@ export function Strategies({body,close}:{body:string;close:()=>void}){
     <b>{n(budget,2,money)}</b>
     {q.isPending?<Loading/>:q.isError?<Failure retry={q.refetch}/>:<>
       <select aria-label={t("Indicateur","Metric")} value={metric} onChange={e=>set(+e.target.value)}>{labels.map((l,i)=><option key={l} value={i}>{l} · {i?money:"%"}</option>)}</select>
-      <Suspense fallback={<Loading/>}><Chart options={opts} label={labels[metric]}/></Suspense>
+      <Plot options={opts} label={labels[metric]}/>
       {rows.map(r=><div key={r.policy} className="row"><code>{r.policy}</code>
         <p>{({P1:t("Fixe 28 jours","Fixed 28 days"),P2:t("Moyenne mobile 7 j","7-day average"),
           P3:t("Optimisation","Optimisation"),H:t("Heuristique F2 + F5","F2 + F5 heuristic")} as Record<string,string>)[r.policy]}

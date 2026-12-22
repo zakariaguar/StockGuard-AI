@@ -14,7 +14,9 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from src import database as db
 from src.application import services as svc
-from src.application.vocabulary import ENGLISH, FIELDS, RISK
+from src.application.indicators import allocation_view, explanation_view
+from src.application.catalogue import collection
+from src.application.vocabulary import DECISIONS, ENGLISH, FIELDS, RISK
 from src.explainability.service import explain
 from src.forecasting import run_forecast_for_store
 from src.optimization import service as plans
@@ -122,7 +124,7 @@ def settings(ctx: Ctx, code=Depends(store_code)):
     database = ctx[0].get_bind().engine.url.database
     profile = hashlib.sha256(f"{database}:{shop.id}:{shop.code}".encode()).hexdigest()
     switchable = code == db.DEMO_STORE_CODE and workspaces.allow_switch(ctx[0], shop)
-    return dict(profile=profile, import_workspace=switchable, presets={k: vars(v) for k, v in EXPERIMENTS.items()}, name=shop.name, currency=shop.currency, timezone=shop.timezone,
+    return dict(decisions=DECISIONS, profile=profile, import_workspace=switchable, presets={k: vars(v) for k, v in EXPERIMENTS.items()}, name=shop.name, currency=shop.currency, timezone=shop.timezone,
                 demo=shop.is_demo, default_overstock_days=shop.default_overstock_days,
                 defaults=dto.Settings(), languages=["fr", "en"])
 
@@ -151,31 +153,16 @@ def configured_dashboard(ctx: Ctx, data: dto.Settings):
 def register_collection(path, model):
     def get_rows(ctx: Ctx, offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=25000),
                  sku: str | None = None, run_id: str | None = None, horizon: int | None = None,
-                 format: Export = "json"):
-        s, shop, _ = ctx
-        stmt = select(model).where(model.store_id == shop.id)
-        if hasattr(model, "product_id"):
-            stmt = stmt.join(db.Product, (db.Product.id == model.product_id)
-                             & (db.Product.store_id == shop.id))
-        if sku is not None:
-            if not hasattr(model, "product_id") and model != db.Product:
-                raise HTTPException(422, "unsupported_filter")
-            stmt = stmt.where(db.Product.sku == sku)
-        if run_id is not None or horizon is not None:
-            if model != db.Forecast:
-                raise HTTPException(422, "unsupported_filter")
-            if run_id is not None:
-                stmt = stmt.where(model.run_id == run_id)
-            if horizon is not None:
-                stmt = stmt.where(model.horizon_days == dto.Settings(horizon=horizon).horizon)
-        records = s.scalars(stmt.order_by(model.id.desc()).offset(offset).limit(limit+1)).all()
-        rows = [{c.key: getattr(row, c.key) for c in model.__table__.columns
-                 if c.key not in ("store_id", "user_id")} for row in records[:limit]]
-        if model is db.Inventory:
-            for row in rows:
-                stock, reserved = row["quantity_on_hand"], row["quantity_reserved"]
-                row["available"] = stock - reserved if stock >= reserved else None
-        return output(dict(rows=rows, has_more=len(records)>limit, offset=offset), format)
+                 format: Export = "json", details: bool = False):
+        if sku is not None and not hasattr(model, "product_id") and model is not db.Product:
+            raise HTTPException(422, "unsupported_filter")
+        if (run_id is not None or horizon is not None) and model is not db.Forecast:
+            raise HTTPException(422, "unsupported_filter")
+        if horizon is not None:
+            horizon = dto.Settings(horizon=horizon).horizon
+        data = collection(ctx[0], ctx[1].id, model, offset, limit, sku, run_id, horizon, details)
+        return output(data, format)
+
     api.add_api_route("/"+path, get_rows, methods=["GET"], name="list_"+path)
 
 
@@ -290,7 +277,7 @@ for kind in ("stockouts", "overstock", "replenishment"):
 
 @api.post("/optimization")
 def optimize(ctx: Ctx, data: dto.Plan, format: Export = "json"):
-    return output(svc.plan(ctx[0], ctx[1].id, data), format)
+    return output(allocation_view(svc.plan(ctx[0], ctx[1].id, data)), format)
 
 
 @api.post("/simulation")
@@ -307,7 +294,7 @@ def history(ctx: Ctx, request: Request):
 
 @api.get("/optimization/{run_id}")
 def archive(ctx: Ctx, run_id: str, format: Export = "json"):
-    return output(plans.load_plan(ctx[0], ctx[1].id, run_id), format)
+    return output(allocation_view(plans.load_plan(ctx[0], ctx[1].id, run_id)), format)
 
 
 @api.get("/simulation/{key}")
@@ -317,7 +304,8 @@ def experiment(ctx: Ctx, key: int, format: Export = "json"):
 
 @api.post("/explainability")
 def explanation(ctx: Ctx, data: dto.Explanation):
-    return output(explain(ctx[0], ctx[1].id, data.sku, data.horizon, *data.params(), data.action))
+    result = explain(ctx[0], ctx[1].id, data.sku, data.horizon, *data.params(), data.action)
+    return output(explanation_view(result))
 
 
 @api.post("/comparison")
@@ -326,9 +314,11 @@ def comparison(ctx: Ctx, data: dto.Comparison, format: Export = "json", section:
 
 
 @api.get("/forecasts/series")
-def series(ctx: Ctx, sku: str, horizon: int = 30, run_id: str | None = None, format: Export = "json"):
+def series(ctx: Ctx, sku: str, horizon: int = 30, run_id: str | None = None,
+           format: Export = "json", wape: int = Query(50, ge=1, le=1000)):
     try:
-        data = svc.forecast_details(*ctx[:2], sku, dto.Settings(horizon=horizon).horizon, run_id)
+        settings = dto.Settings(horizon=horizon, wape=wape)
+        data = svc.forecast_details(*ctx[:2], sku, settings.horizon, run_id, settings.policy().wape_limit)
     except LookupError:
         raise HTTPException(404, "series_not_found")
     return output(data, format)

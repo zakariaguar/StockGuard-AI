@@ -1,14 +1,14 @@
 import {useState} from "react"
 import {Link,useSearchParams} from "react-router-dom"
-import {useQuery,useMutation,useQueryClient} from "@tanstack/react-query"
+import {useMutation,useQueryClient} from "@tanstack/react-query"
 import {useLocale} from "@/lib/locale"
 import {useTheme} from "@/lib/theme"
-import {risks} from "@/lib/domain"
+import {type Portfolio,ProjectionCells,DeliveryTrack,usePortfolio} from "@/components/Portfolio"
+import {bySku,risks} from "@/lib/domain"
 import {useStore} from "@/layouts/Root"
 import {Drawer} from "@/components/Controls"
 import {type Row,Page,Panel,Grid,Stats,Plot,Field,Facts,Numeric,Bars,Problem,QueryState,post,Refresh} from "@/components/Business"
 
-type StockData={summary:Row;rows:Row[];paths:Record<string,Row[]>;alerts_recorded:number}
 const paths=["stockouts","overstock","replenishment"]
 export function Badge({value}:{value:string}){
   const {levels}=useLocale()
@@ -51,15 +51,13 @@ export default function Stock({mode}:{mode:number}){
   const [supplier,vendor]=useState(""),[level,pick]=useState(""),[date,when]=useState("")
   const [selected,select]=useState(params.get("sku")||"")
   const path=paths[mode],body={...rules,horizon:h}
-  const q=useQuery({queryKey:["stock",path,body],queryFn:({signal})=>post<StockData>("/"+path,body,signal)})
-  const record=useMutation({mutationFn:()=>post<StockData>("/"+path,{...body,record_alerts:true}),
+  const q=usePortfolio(path,body)
+  const record=useMutation({mutationFn:()=>post<Portfolio>("/"+path,{...body,record_alerts:true}),
     onSuccess:()=>qc.invalidateQueries({predicate:q=>q.queryKey.includes("alerts")})})
   const m:Row=q.data?.summary||{},all=q.data?.rows||[],pathsBySku=q.data?.paths||{}
   const chosen=all.find(r=>r.sku===selected)
-  const rows=all.filter(r=>(!supplier||supplier===r.supplier)&&(!date||date===r.order_date)&&(!level||
+  const rows=bySku(all,q.data?.views[path]||[]).filter(r=>(!supplier||supplier===r.supplier)&&(!date||date===r.order_date)&&(!level||
     (mode===2?level==="urgent"?r.urgent:!!r.order_qty:r[mode?"surplus_risk":"risk"]===level)))
-    .sort((a,b)=>mode===0?risks.indexOf(a.risk)-risks.indexOf(b.risk)||Number(b.lost)-Number(a.lost):
-      mode===1?Number(b.capital)-Number(a.capital):String(a.order_date||"z").localeCompare(b.order_date||"z"))
   const valid=rows.filter(r=>r.run)
   const orders=rows.filter(r=>r.order_qty)
   const days=pathsBySku[valid[0]?.sku]||[]
@@ -94,12 +92,12 @@ export default function Stock({mode}:{mode:number}){
       {m.evaluated<all.length&&<div className="notice">{t("Données incomplètes. Les totaux projetés excluent les produits non évalués.","Partial data. Projected totals exclude unassessed products.")}</div>}
       {mode===0&&days.length>0&&<Panel title={t("Matrice des risques · solde en fin de journée","Risk matrix · closing stock")} tools={<small>{t("× épuisé · − sous le seuil · + couvert","× depleted · − below safety · + covered")}</small>}>
         <div className="scroll strip"><div style={{minWidth:Math.max(480,days.length*26)}}><div className="matrix"><code>SKU</code><span>{days.map(d=><small key={d.date}>{d.date.slice(-2)}</small>)}</span><small>{t("Manque","Unmet")}</small></div>
-        {valid.map(r=><button key={r.sku} className="matrix" onClick={()=>select(r.sku)}><code>{r.sku}</code><span>{pathsBySku[r.sku].map(d=><i key={d.date} title={r.name+" · "+dt(d.date)+" · "+n(d.remaining,1)} className={+d.remaining===0?"red":+d.remaining<r.safety?"yellow":"green"}>{+d.remaining===0?"×":+d.remaining<r.safety?"−":"+"}</i>)}</span><b>{n(r.lost)}</b></button>)}</div></div></Panel>}
+        {valid.map(r=><button key={r.sku} className="matrix" onClick={()=>select(r.sku)}><code>{r.sku}</code><ProjectionCells days={pathsBySku[r.sku]} name={r.name}/><b>{n(r.lost)}</b></button>)}</div></div></Panel>}
       {mode===1&&!!valid.length&&<div className="pair"><Panel title={capital+" · "+money}><Bars title={capital} rows={valid.slice(0,7).map(r=>({...r,label:r.sku}))} labels={[["capital",capital]]} unit={money}/></Panel>
         <Panel title={t("Principaux excédents","Largest excess positions")}>{valid.filter(r=>r.excess).slice(0,5).map(r=><button className="decision" key={r.sku} onClick={()=>select(r.sku)}><code className="blue">{r.sku}</code><span className="decisionText"><strong>{r.name}</strong></span><b>{n(r.excess,0,"u.")}</b></button>)}{!valid.some(r=>r.excess)&&<p>{t("Aucun excédent","No excess")}</p>}</Panel></div>}
       {mode===2&&<Panel title={t("Calendrier des achats","Purchasing calendar")} tools={<Link className="btn" to="/optimization">{t("Optimiser le budget","Optimise budget")}</Link>}>
         <div className="scroll strip">{orders.map(r=><button key={r.sku} className="timeline" onClick={()=>select(r.sku)}>
-          <code>{r.sku}</code><small>{dt(r.order_date)}</small><span className="track">{[r.origin,...days.map(d=>d.date)].map(v=><i title={dt(v,true)} key={v} className={v===r.arrival?"green":v===r.order_date?"orange":v>r.order_date&&v<r.arrival?"blue":""}/>)}</span><small>{dt(r.arrival)}</small><b>{n(r.order_qty,0,"u.")}</b></button>)}
+          <code>{r.sku}</code><small>{dt(r.order_date)}</small><DeliveryTrack row={r} days={days}/><small>{dt(r.arrival)}</small><b>{n(r.order_qty,0,"u.")}</b></button>)}
           {!orders.length&&<p>{t("Aucune proposition disponible","No suggestions available")}</p>}</div>
       </Panel>}
       <Grid title={t("Détail des références","Product breakdown")} rows={rows} file={path} cols={[...common,...extra[mode]]} open={r=>select(r.sku)}/>

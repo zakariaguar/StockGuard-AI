@@ -6,7 +6,7 @@ export type Shock = Record<Factor, number> & {
   skus:string[]; category:string|null; supplier:number|null
 }
 export type Settings = {
-  import_workspace?:boolean; profile:string; timezone:string; default_overstock_days:number
+  decisions:Record<string,string>; import_workspace?:boolean; profile:string; timezone:string; default_overstock_days:number
   demo: boolean; name: string; currency: string; presets: Record<string,Shock>
   defaults: { weights:number[]; horizon:Horizon; critical:number; warning:number; review:number; cover:number; high:number; severe:number; wape:number }
 }
@@ -16,10 +16,15 @@ export type Item = {
   lost?:Value; capital?:Value; excess?:number; below_safety?:boolean; wape?:Value; reliability:string
   incoming?:number; low?:string; reason:string
 }
+export type DemandSeries = {dates:string[];observed:Value[];predicted:Value[];first:string|null}
+export function bySku<T extends {sku:string}>(rows:T[],keys:string[]) {
+  const index=new Map(rows.map(r=>[r.sku,r]))
+  return keys.map(key=>index.get(key)).filter((row):row is T=>row!==undefined)
+}
 export type Dashboard = {
   metrics: Record<string,number|null> & { capital:Value }
   count:number; origin:string|null; value:Value; rows:Item[]; valid:Item[]; queue:string[]
-  hist:Record<string,number>; future:Record<string,number>
+  chart:DemandSeries; overview_groups:Record<string,string[]>
 }
 export type Plan = {
   metrics:Record<string,number|null>; feasible:boolean; violations:string[]; status:string

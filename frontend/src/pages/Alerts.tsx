@@ -6,26 +6,17 @@ import {useStore} from "@/layouts/Root"
 import {useLocale} from "@/lib/locale"
 import {risks} from "@/lib/domain"
 import {Drawer} from "@/components/Controls"
-import {Page,Grid,Facts,Stats,Problem,QueryState,Refresh,Tabs,useList,post,type Row} from "@/components/Business"
-
-function snapshot(a:Row){
-  try{return JSON.parse(a.explanation) as Row}catch{return {}}
-}
+import {Page,Grid,Facts,Stats,Problem,QueryState,Refresh,Tabs,useCollection,post,type Row} from "@/components/Business"
 
 export default function Alerts(){
   const {nav,t,n,dt,levels,reason}=useLocale(),{shop,h,money}=useStore()
-  const q=useList("alerts"),products=useList("products"),qc=useQueryClient()
+  const q=useCollection("alerts"),qc=useQueryClient()
   const [level,filter]=useState(""),[kind,choose]=useState(""),[day,date]=useState("")
   const [tab,switchTab]=useState(0),[id,select]=useState<number>()
   const types:Record<string,string>={stockout:nav[2],overstock:nav[3],replenishment:nav[4],data_gap:t("Données incomplètes","Data gap")}
   const links:Record<string,string>={stockout:"stockouts",overstock:"overstock",replenishment:"replenishment",data_gap:"forecasts"}
-  const index=new Map(products.data?.map(p=>[p.id,p]))
-  const list=(q.data||[]).map((a):Row=>{
-    const details=snapshot(a),p=index.get(a.product_id)
-    return {...a,details,sku:p?.sku||details?.sku||"#"+a.product_id,name:p?.name||details?.name}
-  })
-  const open=list.filter(a=>!a.is_resolved)
-  const rows=(tab?list.filter(a=>a.is_resolved):open).filter(a=>(!kind||kind===a.alert_type)&&(!level||level===a.severity)&&(!day||a.created_at.startsWith(day)))
+  const list=q.data?.rows||[],summary=q.data?.summary
+  const rows=list.filter(a=>a.is_resolved===!!tab&&(!kind||kind===a.alert_type)&&(!level||level===a.severity)&&(!day||a.created_at.startsWith(day)))
   const selected=list.find(a=>a.id===id)
   const update=()=>qc.invalidateQueries({predicate:q=>q.queryKey.includes("alerts")})
   const generate=useMutation({mutationFn:()=>post("/stockouts",{...shop.defaults,horizon:h,record_alerts:true}),onSuccess:()=>{switchTab(0);return update()}})
@@ -43,9 +34,9 @@ export default function Alerts(){
     <Problem error={generate.error}/>
     {generate.isSuccess&&<small role="status">{t("Nouvelles alertes","New alerts")} · {n(generate.data.alerts_recorded)}</small>}
     {resolve.isSuccess&&<small className="green" role="status">{t("Alerte résolue","Alert resolved")}</small>}
-    <QueryState q={q}/><QueryState q={products}/>
-    {q.data&&<>
-      <Stats items={[[t("Ouvertes","Open"),n(open.length)],...[0,1,2].map((v):[string,React.ReactNode]=>[levels[v],<span className={["red","orange","yellow"][v]}>{n(open.filter(a=>a.severity===risks[v]).length)}</span>]),[resolved,n(list.length-open.length)]]}/>
+    <QueryState q={q}/>
+    {summary&&<>
+      <Stats items={[[t("Ouvertes","Open"),n(summary.open)],...[0,1,2].map((v):[string,React.ReactNode]=>[levels[v],<span className={["red","orange","yellow"][v]}>{n(summary.levels[risks[v]]??0)}</span>]),[resolved,n(summary.resolved)]]}/>
       <div className="grouped wrap">
         <select aria-label={t("Niveau","Severity")} value={level} onChange={e=>filter(e.target.value)}><option value="">{t("Tous les niveaux","All levels")}</option>{risks.map((r,i)=><option key={r} value={r}>{levels[i]}</option>)}</select>
         <select aria-label="Type" value={kind} onChange={e=>choose(e.target.value)}><option value="">{t("Tous les types","All types")}</option>{Object.entries(types).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
@@ -61,7 +52,7 @@ export default function Alerts(){
       <Facts items={[[created,stamp(selected.created_at)],[t("Résolution","Resolved"),stamp(selected.resolved_at)],
         [t("Rupture estimée","Projected outage"),dt(selected.estimated_stockout_date,true)],[t("Manque","Shortage"),n(selected.shortage_qty,1,"u.")],
         [t("Excédent","Excess"),n(selected.excess_qty)],[t("Capital immobilisé","Tied-up capital"),n(selected.immobilized_capital,2,money)]]}/>
-      {selected.details?.reason&&<p>{reason(selected.details.reason)}</p>}
+      {selected.reason&&<p>{reason(selected.reason)}</p>}
       <Link className="btn" to={"/"+links[selected.alert_type]+"?sku="+encodeURIComponent(selected.sku)}>{t("Voir le calcul actuel","View current analysis")}</Link>
       <Problem error={resolve.error}/>
       {!selected.is_resolved&&<button className="btn primary resolve" disabled={resolve.isPending} onClick={()=>{

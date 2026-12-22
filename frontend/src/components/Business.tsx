@@ -14,15 +14,21 @@ const Chart=lazy(()=>import("./Chart"))
 export function post<T=Row>(url:string,body:unknown,signal?:AbortSignal){
   return request<T>(url,{method:"POST",signal,headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
 }
-export function useList(path:string,enabled=true){
-  return useQuery({queryKey:["collection",path],enabled,queryFn:async({signal})=>{
-    const all:Row[]=[]
+type Collection={rows:Row[];summary?:Row}
+export function useCollection<T=Collection>(path:string,enabled=true,select?:(data:Collection)=>T){
+  return useQuery({queryKey:["collection",path],enabled,select,queryFn:async({signal})=>{
+    const rows:Row[]=[]
+    let summary:Row|undefined
     for(;;){
-      const part=await request<{rows:Row[];has_more:boolean}>("/"+path+"?limit=5000&offset="+all.length,{signal})
-      all.push(...part.rows)
-      if(!part.has_more||!part.rows.length)return all
+      const part=await request<Collection & {has_more:boolean}>("/"+path+"?details=true&limit=5000&offset="+rows.length,{signal})
+      summary??=part.summary
+      rows.push(...part.rows)
+      if(!part.has_more||!part.rows.length)return {rows,summary}
     }
   }})
+}
+export function useList(path:string,enabled=true){
+  return useCollection(path,enabled,data=>data.rows)
 }
 export function Page({title,sub,tools,children,period=true}:{title:string;sub?:string;tools?:ReactNode;children:ReactNode;period?:boolean}){
   const {h,setH,shop}=useStore()
@@ -69,6 +75,16 @@ export function Field({label,children}:{label:string;children:ReactNode}){
 }
 export function Numeric({label,value,change,min=0,max,step=1}:{label:string;value:number;change:(n:number)=>void;min?:number;max?:number;step?:number}){
   return <Field label={label}><input className="btn" type="number" min={min} max={max} step={step} required value={Number.isFinite(value)?value:""} onChange={e=>change(e.target.valueAsNumber)}/></Field>
+}
+export function validWeights(values:number[]){
+  return values.reduce((total,value)=>total+value,0)===100
+}
+export function Weights({values,change,cls="triple"}:{values:number[];change:(v:number[])=>void;cls?:string}){
+  const {t}=useLocale()
+  const labels=[t("Marge","Margin"),"Service",t("Priorité","Priority")]
+  return <div className={cls}>{values.map((w,i)=>
+    <Numeric key={i} label={labels[i]+" %"} value={w} max={100}
+      change={v=>change(values.map((x,k)=>i===k?v:x))}/>)}</div>
 }
 export function Product({rows,value,change}:{rows:Row[];value:string;change:(sku:string)=>void}){
   const {t}=useLocale()

@@ -5,7 +5,7 @@ import {useStore} from "@/layouts/Root"
 import {useLocale} from "@/lib/locale"
 import {useTheme} from "@/lib/theme"
 import {Period} from "@/components/Controls"
-import {Page,Panel,Field,Facts,Numeric,Problem,post} from "@/components/Business"
+import {Page,Panel,Field,Facts,Weights,Numeric,Problem,post} from "@/components/Business"
 
 export default function Settings(){
   const {t,nav,en,day,n,demo}=useLocale(),{theme,toggleTheme}=useTheme()
@@ -49,8 +49,7 @@ export default function Settings(){
             </Panel>
           </div>
           <Panel title={t("Objectifs équilibrés · D","Balanced objectives · D")}>
-            <div className="triple">{[t("Marge","Margin"),"Service",t("Priorité","Priority")].map((s,i)=>
-              <Numeric key={i} label={s+" %"} value={draft.weights[i]} max={100} change={v=>edit({...draft,weights:draft.weights.map((x,j)=>i===j?v:x)})}/>)}</div>
+            <Weights values={draft.weights} change={weights=>edit({...draft,weights})}/>
             <small>{t("Total requis de 100 %. Les seuils concernent le tableau de bord et F2 à F5. F6 à F9 conservent leurs règles de stock standard.","Total must be 100%. Thresholds apply to the dashboard and F2–F5. F6–F9 use standard stock rules.")}</small>
           </Panel>
           <div className="row wrap"><button className="btn" type="button" onClick={()=>edit(original)}>{t("Valeurs par défaut","Load defaults")}</button>

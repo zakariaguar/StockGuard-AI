@@ -5,7 +5,7 @@ import { Archive, ArrowDown, ArrowUp, ArrowUpRight, ArrowUpDown, CalendarDays, C
   CircleAlert, Coins, ListFilter, RefreshCw, Search, ShoppingCart, SlidersHorizontal } from "lucide-react"
 import { useStore } from "@/layouts/Root"
 import { useLocale } from "@/lib/locale"
-import { type Dashboard as Data, type Item, filterItems, risks } from "@/lib/domain"
+import { type Dashboard as Data, type Item, bySku, filterItems, risks } from "@/lib/domain"
 import { request } from "@/services/api"
 import { Loading, Failure, Period, Drawer } from "@/components/Controls"
 import Demand from "@/components/Demand"
@@ -75,10 +75,9 @@ function Inventory({data}:{data:Data}){
   const [dir,setDir]=useState(1)
   const [page,setPage]=useState(0)
   useEffect(()=>{if(location.hash==="#inventory") document.getElementById("product-search")?.focus()},[location])
-  const index=new Map(data.rows.map(r=>[r.sku,r]))
-  const queue=data.queue.map(sku=>index.get(sku)).filter((r):r is Item=>!!r)
-  const subset=active===4?queue:active===-1?data.rows:data.valid.filter(r=>
-    [r.risk==="Normal",r.risk!=="Normal",!!r.excess,r.below_safety][active])
+  const queue=bySku(data.rows,data.queue)
+  const groups=["normal","at_risk","excess_count","below_safety"]
+  const subset=active===4?queue:active===-1?data.rows:bySku(data.rows,data.overview_groups[groups[active]])
   const rows=filterItems(subset,search,risk,sort,dir)
   const columns:[keyof Item,string][]=[["sku",t("Réf.","SKU")],["name",t("Désignation","Product")],
     ["available",t("Dispo.","Stock")],["demand",t("Demande","Demand")],["coverage",t("Couv.","Cover")],

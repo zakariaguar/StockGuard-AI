@@ -80,11 +80,15 @@ def imported_store():
     click(".business .tab:first-child")
     ev("window.confirm=()=>true")
     sales = "".join(f"LOCALUX,{date(2025,1,1)+timedelta(days=i)},{1+i%7}\n" for i in range(140))
-    for kind, data in enumerate((
-        "sku,name,unit_price,purchase_cost,category,lead_time_days\nLOCALUX,Local Tea,10,4,Tea,1\n",
-        "sku,sale_date,quantity_sold\n"+sales,
-        "sku,quantity_on_hand,last_counted_at\nLOCALUX,5,2025-05-20\n",
-    )):
+    fixtures = {
+        3: "code,name,lead_time_days\nLOCAL-S,Local supplier,1\n",
+        0: "sku,name,unit_price,purchase_cost,category,lead_time_days,supplier_code\nLOCALUX,Local Tea,10,4,Tea,1,LOCAL-S\n",
+        1: "sku,sale_date,quantity_sold\n"+sales,
+        2: "sku,quantity_on_hand,last_counted_at\nLOCALUX,5,2025-05-20\n",
+        4: ("order_reference,sku,quantity_ordered,unit_cost,order_date,expected_delivery_date,supplier_code\n"
+            "LOCAL-PO,LOCALUX,3,4,2025-05-20,2025-06-30,LOCAL-S\n"),
+    }
+    for kind, data in fixtures.items():
         ready(".business select")
         ev(f"""(()=>{{const el=document.querySelector('.business select');el.selectedIndex={kind};el.dispatchEvent(new Event('change',{{bubbles:true}}))}})()""")
         time.sleep(.2)

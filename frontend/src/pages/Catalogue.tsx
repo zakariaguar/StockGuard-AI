@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useRef,useState} from "react"
+import {useEffect,useRef,useState} from "react"
 import {Link} from "react-router-dom"
 import {useMutation,useQueryClient} from "@tanstack/react-query"
 import {ArrowRight,Download,UploadCloud} from "lucide-react"
@@ -134,23 +134,12 @@ function Browse({index}:{index:number}){
   const {shop,money}=useStore()
   const {t,demo}=useLocale()
   const [selected,open]=useState<Row>(),[filter,pick]=useState("")
-  const list=useList(paths[index]),products=useList("products",[0,1,2,4].includes(index))
-  const suppliers=useList("suppliers",index===0||index===4),inventory=useList("inventory",index===0)
-  const rows=useMemo(()=>{
-    const names=new Map(products.data?.map(p=>[p.id,p]))
-    const vendors=new Map(suppliers.data?.map(s=>[s.id,s.name]))
-    const counts=new Map(inventory.data?.map(i=>[i.product_id,i.available]))
-    return list.data?.map((r):Row=>{
-      const p=names.get(r.product_id)
-      return {...r,...(p?{sku:p.sku,product:p.name}:{}),...(index===0?{available:counts.get(r.id)}:{}),
-        ...(r.supplier_id?{supplier:vendors.get(r.supplier_id)}:{})}
-    })||[]
-  },[products.data,suppliers.data,inventory.data,list.data,index])
+  const list=useList(paths[index])
+  const rows=list.data||[]
   const fields=["sku name category supplier available purchase_cost unit_price lead_time_days","sku product sale_date quantity_sold revenue avg_unit_price is_censored_stockout","sku product quantity_on_hand quantity_reserved available storage_capacity last_counted_at","code name contact_email lead_time_days min_order_amount","order_reference sku supplier order_date expected_delivery_date quantity_ordered total_cost status","filename import_type status rows_total rows_valid rows_rejected created_at"][index].split(" ")
   const k=["category","sale_date","last_counted_at","lead_time_days","status","import_type"][index]
   const options=[...new Set(rows.map(r=>r[k]).filter(v=>v!=null))].sort()
-  const wait=[list,products,suppliers,inventory].find(x=>x.isEnabled&&(x.isError||x.isPending))
-  if(wait)return <QueryState q={wait}/>
+  if(list.isError||list.isPending)return <QueryState q={list}/>
   return <><div className="row wrap"><p>{shop.demo?demo:shop.name} · {money}</p><Refresh refresh={()=>list.refetch()}/></div>
     <Grid rows={filter?rows.filter(r=>String(r[k])===filter):rows} cols={cols(fields)} file={paths[index]} title={names[index]} open={open}
       tools={<select aria-label={label(k)} value={filter} onChange={e=>pick(e.target.value)}><option value="">{label(k)} · {t("Tout","All")}</option>{options.map(v=><option key={v} value={v}>{value(k,v)}</option>)}</select>}/>

@@ -19,6 +19,8 @@ from src.simulation.comparison import differences
 from src.simulation.scenario import Scenario
 from src.simulation.sensitivity import sweep
 
+from . import indicators
+
 
 def overview(s, shop, h, rules):
     sid = shop.id
@@ -56,19 +58,16 @@ def overview(s, shop, h, rules):
     demand = sum(future.values()) if valid else None
     lost = float(sum(r["lost"] for r in valid))
     needs = [r["order_qty"] for r in valid if r["order_qty"] is not None]
+    groups = indicators.overview_groups(valid)
     summary = dict(demand=demand, service=100*(1-lost/demand) if demand else None,
-                   at_risk=sum(r["risk"] != "Normal" for r in valid) if valid else None,
-                   excess_count=sum(bool(r["excess"]) for r in valid) if valid else None,
-                   order_count=sum(bool(q) for q in needs) if needs else None)
-    # Independent flags: a shortage during the horizon may coexist with excess now.
-    summary.update(capital=sum(r["capital"] for r in valid) if valid else None,
-                   below_safety=sum(r["below_safety"] for r in valid) if valid else None,
-                   normal=sum(r["risk"] == "Normal" for r in valid) if valid else None,
+                   order_count=sum(bool(q) for q in needs) if needs else None,
+                   capital=sum(r["capital"] for r in valid) if valid else None,
                    order_units=sum(needs) if needs else None)
-    urgency = {"Critique": 0, "Élevé": 1, "Faible": 2, "Normal": 3}
+    summary.update({name: len(group) if valid else None for name, group in groups.items()})
     priority = sorted((r for r in valid if r["risk"] != "Normal" or r["order_qty"]),
-                      key=lambda r: (urgency[r["risk"]], -r["lost"], r["sku"]))
-    return dict(queue=[r["sku"] for r in priority], metrics=summary, count=len(catalog), value=value, origin=origin, updated=max(filter(None, updates), default=None),
+                      key=indicators.priority_key)
+    return dict(overview_groups=groups, chart=indicators.demand_series(hist, future),
+                queue=[r["sku"] for r in priority], metrics=summary, count=len(catalog), value=value, origin=origin, updated=max(filter(None, updates), default=None),
                 rows=rows, valid=valid, hist=hist, future=dict(future), plan=plan)
 
 def portfolio(s, shop, request, kind):
@@ -118,7 +117,9 @@ def portfolio(s, shop, request, kind):
                    urgent=sum(r["urgent"] for r in needs) if needs else None,
                    quantity=sum(r["order_qty"] for r in needs) if needs else None,
                    cost=sum(r["cost"] for r in needs) if needs else None)
-    return dict(summary=summary, rows=result, paths={r["sku"]: paths.get(r["sku"], []) for r in result},
+    daily = {r["sku"]: [dict(vars(day), daily_state=indicators.daily_state(day, r["safety"]))
+                        for day in paths.get(r["sku"], ())] for r in result}
+    return dict(summary=summary, rows=result, views=indicators.stock_views(result), paths=daily,
                 alerts_recorded=count)
 
 
@@ -177,7 +178,7 @@ def benchmark(s, shop, req):
     return dict(results=results, totals=totals, rows=detail, gaps=gaps, reference=req.policies[0])
 
 
-def forecast_details(s, shop, sku, horizon, run_id):
+def forecast_details(s, shop, sku, horizon, run_id, wape_limit=.5):
     from src.forecasting import prepare_daily_series
 
     sales, ids = load_store_sales_dataframe(s, shop.id)
@@ -203,4 +204,4 @@ def forecast_details(s, shop, sku, horizon, run_id):
                    .group_by(Forecast.horizon_days)
                    .having(func.count(Forecast.id) == Forecast.horizon_days)).all())
     return dict(sku=sku, observed=observed, runs=runs, run_id=chosen, totals=totals,
-                rows=[dict(r) for r in rows])
+                rows=[dict(r) for r in rows], **indicators.forecast_view(observed, rows, wape_limit))

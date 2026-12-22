@@ -62,6 +62,12 @@ def test_reads(client, path):
 def test_trajectories(client, path):
     data = client.post("/"+path, json={}).json()
     assert len(data["paths"]) == len(data["rows"]) == 35
+    assert sorted(data["views"][path]) == sorted(data["paths"])
+    for row in data["rows"]:
+        for day in data["paths"][row["sku"]]:
+            qty = float(day["remaining"])
+            expected = "empty" if qty == 0 else "low" if qty < row["safety"] else "covered"
+            assert day["daily_state"] == expected
     assert all(len(series)==30 for series in data["paths"].values())
     assert sum(r["order_qty"] for r in data["rows"]) == 8656
     assert sum(r["excess"]>0 for r in data["rows"]) == 9
@@ -104,6 +110,39 @@ def test_alert_resolution(client, workspace):
     assert client.post(url).status_code == 200
     with sf() as s:
         assert s.get(db.Alert,aid).is_resolved
+
+
+def test_alert_pages_and_scope(client, workspace):
+    sf, sid, _ = workspace
+    with sf.begin() as s:
+        p = s.scalar(select(db.Product).where(db.Product.store_id == sid))
+        a = db.Alert(store_id=sid, product_id=p.id, alert_type="stockout", severity="Critique",
+                     explanation='{"reason":"test"}')
+        s.add(a)
+        s.flush()
+    url = f"/alerts?details=true&sku={p.sku}"
+    full = client.get(url).json()["rows"]
+    first = client.get(url+"&limit=1").json()
+    assert first["rows"][0]["reason"] == "test"
+    assert first["rows"][0]["sku"] == p.sku
+    assert first["summary"]["open"] == sum(not row["is_resolved"] for row in full)
+    assert client.post(f"/alerts/{a.id}/resolve").status_code == 200
+    after = client.get(url+"&limit=1").json()["summary"]
+    assert after["resolved"] == first["summary"]["resolved"] + 1
+    assert after["open"] == sum(after["levels"].values()) == first["summary"]["open"] - 1
+    app.dependency_overrides[store_code] = lambda: "UX-EMPTY-TEST"
+    assert client.get(url).json()["summary"] == {"open": 0, "resolved": 0, "levels": {}}
+
+
+def test_catalogue_details(client):
+    products = client.get("/products?details=true").json()["rows"]
+    for product in products:
+        inventory = client.get("/inventory?details=true&sku="+product["sku"]).json()["rows"][0]
+        assert inventory["product"] == product["name"]
+        assert inventory["available"] == product["available"]
+    order = client.get("/purchase-orders?details=true&limit=1").json()["rows"][0]
+    assert order["supplier"] and order["sku"] in {p["sku"] for p in products}
+    assert "supplier" not in client.get("/products?limit=1").json()["rows"][0]
 
 
 def test_guided_upload(client, workspace):
@@ -163,6 +202,12 @@ def test_history_and_scope(client):
 def test_series(client):
     url = "/forecasts/series?sku=22178"
     series = client.get(url).json()
+    chart = series["chart"]
+    assert chart["first"] == series["rows"][0]["target_date"]
+    assert chart["dates"] == sorted(set(chart["dates"]))
+    assert chart["observed"][-30:] == [None]*30
+    assert chart["predicted"][-30:] == [r["predicted_qty"] for r in series["rows"]]
+    assert client.get(url+"&wape=0").status_code == 422
     assert len(series["rows"]) == 30 and len(series["observed"]) == 90
     assert set(series["totals"]) == {"7","14","30"}
     assert "target_date" in client.get(url+"&format=csv").text
@@ -188,6 +233,10 @@ def test_decision_data(client, days):
     dashboard = client.get(f"/dashboard?horizon={days}").json()
     rows = dashboard["valid"]
     metrics = dashboard["metrics"]
+    groups = dashboard["overview_groups"]
+    assert all(len(group) == metrics[key] for key, group in groups.items())
+    assert not set(groups["normal"]).intersection(groups["at_risk"])
+    assert dashboard["chart"]["predicted"][-days:] == list(dashboard["future"].values())
     assert sum(float(r["demand"]) for r in rows) == pytest.approx(metrics["demand"])
     assert float(metrics["capital"]) == pytest.approx(sum(float(r["capital"]) for r in rows))
     assert metrics["below_safety"] == sum(r["available"] < r["safety"] for r in rows)

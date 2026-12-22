@@ -26,7 +26,7 @@ def explain_plan(i, solution, options, budget, items):
         label = "Entièrement financé" if q == i.need else "Partiellement financé"
     gain = min(q, i.recoverable)
     known = i.lead < len(i.days)
-    return dict(simple=f"{label}. {q} u. retenues pour {q*i.cost/100:.2f}. "
+    return dict(headline=label, simple=f"{label}. {q} u. retenues pour {q*i.cost/100:.2f}. "
                 f"{gain:.2f} u. supplémentaires servies. Marge supplémentaire {gain*(i.price-i.cost)/100:.2f}.",
                 technique="Gain = min(quantité, pertes récupérables dès réception). Marge = gain × (prix − coût). "
                           "Panier par fournisseur et date. Une exclusion ne prouve pas que le budget est seul en cause.",

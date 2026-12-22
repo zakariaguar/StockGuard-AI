@@ -1,3 +1,4 @@
+import {bySku} from "@/lib/domain"
 import {useState} from "react"
 import {Link} from "react-router-dom"
 import {useMutation,useQueryClient} from "@tanstack/react-query"
@@ -10,7 +11,7 @@ import {Drawer,Loading} from "@/components/Controls"
 function Allocation({r,plan}:{r:Row;plan?:Row}){
   const {t,n,dt,nav,day}=useLocale(),{money}=useStore(),status=useStatus()
   const [item,open]=useState<Row>()
-  const rows:Row[]=r.rows.slice().sort((a:Row,b:Row)=>b.cost-a.cost)
+  const rows:Row[]=bySku(r.rows,r.ranking)
   const spend=t("Allocation","Allocation"),before=t("Sans achat","No order"),after=t("Avec achat","With order")
   const labels=[["sales",t("Demande servie","Demand served")],["lost",t("Non satisfaite","Unmet")]]
   return <div className="stack allocation">
