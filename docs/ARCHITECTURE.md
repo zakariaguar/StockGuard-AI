@@ -1,5 +1,28 @@
 # Architecture technique — StockGuard AI
 
+## Version commerçant · Phase 10
+
+Le navigateur utilise une origine unique. Le service `src.api.web:app` distribue les ressources React compilées et les routes de navigation connues. Les opérations métier passent par `/api/v1`. Le serveur Vite sert uniquement au développement. Les URL des pages rendent une coquille React publique, sans donnée de magasin. Les réponses privées exigent une session valide.
+
+### Identité et isolation
+
+- `src/api/auth.py` crée le compte et son magasin vide dans une transaction. Le mot de passe est haché par Argon2id avec 64 Mio, trois passes et deux voies. La table web_sessions conserve une empreinte SHA-256 du jeton aléatoire et une expiration absolue à huit heures. La déconnexion supprime la session. Les tentatives sont comptabilisées dans web_attempts sur quinze minutes, avec un plafond de huit échecs par adresse e-mail, soixante connexions par IP et douze inscriptions par IP. Une connexion réussie efface le compteur du compte.
+- Le cookie est HttpOnly et SameSite Strict. En production, le préfixe __Host-, Secure et le chemin racine sont obligatoires. Le middleware contrôle hôte, origine, taille et en-tête des actions. L’accès privé joint la session au compte actif et au magasin dont il est propriétaire. Le magasin doit correspondre à son magasin par défaut et ne peut pas être une démo.
+- Les services et requêtes SQL utilisent cet identifiant de magasin pour les lectures, écritures, alertes, archives et exports. Les clés métier sont propres au magasin. Les filtres SQL et les relations de propriété sont essentiels avec ce schéma partagé. Le client ne choisit jamais le périmètre. Un changement de compte recharge les autres onglets. L’empreinte de profil protège contre une requête émise avec une session différente.
+- Les tests historiques peuvent remplacer une dépendance dans leur propre processus. Aucun sélecteur de magasin ou chargement de démo n’est activé pour un compte marchand. Les douze tables métier et les deux tables web sont créées par `scripts.migrate` sans amorçage de données.
+
+### Flux métier
+
+Le dépôt du fichier déclenche depuis React un aperçu sans écriture. Une empreinte lie les octets à la destination, au nom et à la catégorie. L’enregistrement relit les données et contrôle les dépendances avant la transaction. Un verrou MySQL par magasin écarte les opérations concurrentes incompatibles. TanStack Query actualise les vues après confirmation.
+
+Le module `src/application/merchant.py` gère la correspondance des colonnes bilingues, les conditions d’analyse, les niveaux de fiabilité et les informations fournisseur. Les moteurs des prévisions, du stock, des plans, des simulations et des comparaisons restent en Python. Les ressources statiques exposées excluent les modèles et les fichiers de configuration.
+
+Voir le [guide de déploiement](DEPLOYMENT.md), le [protocole scientifique](SCIENCE_MARCHAND.md) et les recommandations OWASP sur les [sessions](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html).
+
+## Historique de conception
+
+Les sections suivantes décrivent le socle et les interfaces des phases antérieures. Les instructions de lancement, l’accès au magasin et le déploiement de la phase 10 priment sur les procédures historiques.
+
 ## 1. Vue d'ensemble et séparation des responsabilités
 
 StockGuard AI suit une **architecture modulaire en couches** afin de séparer strictement l'interface utilisateur, la logique métier, les calculs scientifiques (Machine Learning et Recherche Opérationnelle) et la persistance MySQL :

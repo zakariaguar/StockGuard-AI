@@ -1,5 +1,17 @@
 # Suivi de progression — StockGuard AI
 
+## Phase 10 · Espace commerçant et préparation au déploiement
+
+**Version locale vérifiée. Mise en ligne en attente d’un compte d’hébergement HTTPS et d’un schéma MySQL persistant dédié.** Sauvegarde préalable dans le tag `backup/pre-commercial-a8efd0a`. Travail sur `codex/react-migration`.
+
+- Authentification Argon2id, expiration et révocation des sessions, limitation des tentatives, contrôles d’origine et isolation des magasins sur les opérations, archives et exports.
+- Parcours bilingue avec import après chaque connexion, cinq modèles localisés, aperçu, confirmation, reprise et analyse. Tableau de bord à quatre indicateurs, neuf fonctions métier, alertes, préférences et montants dans la devise du magasin.
+- Recette sur stockguard_ai_test. 194 tests Python et MySQL réussis, huit tests frontend réussis, compilation TypeScript/Vite et contrôle HTTPS simulé réussis. Avertissements sur le client HTTP de Starlette et la taille du module graphique chargé à la demande. L’empreinte des 12 tables métier est identique avant et après les tests. Les tables de sessions et de tentatives sont vides à la fin de la recette.
+- Chrome avec profil temporaire et données synthétiques. Trois produits, 420 ventes, un fournisseur, un inventaire et une commande. Deux thèmes, deux langues, trois largeurs. Aucun débordement de page ni erreur critique relevés sur les écrans contrôlés. [Captures](merchant/).
+- Le compte de test est annulé en fin de parcours. La conservation des données au changement de session a été vérifiée dans la transaction. La recette hébergée après redémarrage, la construction Docker et le contrôle du lien public en navigation privée restent à faire. Les achats habituels ne sont pas reconstitués à partir de seules commandes en cours.
+
+Les phases ci-dessous sont conservées pour la traçabilité. Pour les instructions actuelles, consulter le [README](README.md).
+
 ## Phase 9.5 — Confirmation et persistance des imports
 
 Les fichiers valides restaient en aperçu car la démo UCI est protégée et le serveur ne proposait aucune destination d’écriture séparée. Sur la base de test, la confirmation cible désormais un magasin hors démo réservé à l’installation locale. Les cinq types de fichiers suivent le même parcours avec validation des références, confirmation explicite, bilan et actualisation du catalogue. Voir le [guide React et FastAPI](docs/REACT_MIGRATION.md).
