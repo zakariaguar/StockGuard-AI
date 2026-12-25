@@ -1,6 +1,6 @@
 # Déploiement de StockGuard AI
 
-**État** — Configuration préparée. Aucune instance publique ni base hébergée provisionnée. La recette HTTPS locale simule le protocole avec TestClient. Une publication réelle exige les contrôles ci-dessous.
+La recette locale ne valide pas le certificat, le réseau ni les identifiants du service hébergé. Vérifier ces éléments sur chaque environnement.
 
 ## Préparer les accès
 
@@ -21,10 +21,24 @@ Renseigner les valeurs dans les paramètres protégés du service. Ne jamais les
 | DB_NAME | Schéma dédié, distinct de stockguard_ai et stockguard_ai_test |
 | DB_USER, DB_PASSWORD | Compte de ce seul schéma et mot de passe stocké comme secret |
 | DB_CA_FILE | Si nécessaire, chemin du fichier d’autorité de certification monté en lecture seule |
+| DB_CA_PEM | Alternative à DB_CA_FILE. Certificat public de l’autorité au format PEM multiligne, sans clé privée |
+| DB_TLS_MODE | `verify-full` par défaut. Exception limitée à Railway décrite ci-dessous |
 | PORT | Port interne attribué par la plateforme, 8000 par défaut |
 | FORWARDED_ALLOW_IPS | Adresse ou réseau du proxy de confiance. Éviter le joker pour empêcher l’usurpation des adresses |
 
-Le pilote MySQL utilise TLS avec vérification de certificat en production. Monter un volume privé accessible en écriture par l’utilisateur merchant sur `/app/models` pour conserver les modèles entre deux déploiements. Les comptes, données, prévisions, listes et simulations enregistrées sont dans MySQL. Les requêtes de calcul sont synchrones. Dimensionner mémoire, stockage et délai du proxy après un essai représentatif. Conserver la limite de 20 Mo par fichier et prévoir l’enveloppe multipart côté proxy. Transmettre la longueur du corps des requêtes POST.
+Monter un volume privé accessible en écriture par l’utilisateur merchant sur `/app/models` pour conserver les modèles entre deux déploiements. Les comptes, données, prévisions, listes et simulations enregistrées sont dans MySQL. Les requêtes de calcul sont synchrones. Dimensionner mémoire, stockage et délai du proxy après un essai représentatif. Conserver la limite de 20 Mo par fichier et prévoir l’enveloppe multipart côté proxy. Transmettre la longueur du corps des requêtes POST.
+
+## TLS MySQL en production
+
+Privilégier `verify-full`. Le client vérifie la chaîne de certification et le nom DNS de MySQL avec les autorités système ou une autorité fournie par un canal de confiance. Choisir un seul des deux paramètres `DB_CA_FILE` et `DB_CA_PEM`. Vérifier que le certificat serveur couvre le nom de `DB_HOST`. Les [certificats générés automatiquement par MySQL](https://dev.mysql.com/doc/refman/8.4/en/using-encrypted-connections.html) peuvent échouer à cette vérification même après ajout de l’autorité. Aucun échec ne déclenche de repli automatique.
+
+### Exception temporaire sur le réseau privé Railway
+
+Si le certificat adapté est inaccessible, placer les deux services dans le même projet et environnement de confiance. Garder MySQL privé, sans proxy TCP public. Dans les variables du **service web uniquement**, définir `DB_TLS_MODE=railway-private` et laisser `DB_CA_FILE` et `DB_CA_PEM` absents. Conserver `STOCKGUARD_ENV=production`, le domaine HTTPS exact dans `PUBLIC_ORIGIN` et le port cible égal à `PORT`.
+
+Ce mode exige `mysql.railway.internal:3306` et les identifiants de projet, d’environnement et de service [injectés par Railway](https://docs.railway.com/variables/reference). Ces garde-fous limitent les erreurs de configuration. Ils ne prouvent pas l’identité du serveur. PyMySQL exige TLS 1.2 ou supérieur mais ne vérifie ni le certificat ni le nom du serveur pour cette connexion. Un attaquant capable de rediriger la connexion pourrait usurper MySQL et intercepter les identifiants et les données. Limiter les accès au [réseau privé](https://docs.railway.com/networking/private-networking) et les droits SQL.
+
+Pour revenir au mode strict, fournir un certificat serveur valide pour `mysql.railway.internal`, configurer au besoin son autorité et retirer `DB_TLS_MODE` dans le même déploiement. Vérifier le message `Merchant schema ready` et la réponse HTTPS de santé ci-dessous. La [sonde Railway](https://docs.railway.com/deployments/healthchecks) utilise un autre hôte, `healthcheck.railway.app`, refusé par le filtrage actuel. Utiliser le domaine public pour cette vérification sans élargir la liste des hôtes autorisés.
 
 ## Construire et vérifier
 

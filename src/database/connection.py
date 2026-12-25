@@ -1,5 +1,6 @@
 """Connexion SQLAlchemy + PyMySQL, gestion de session et initialisation idempotente."""
 
+import logging
 import os
 import ssl
 from collections.abc import Iterator
@@ -30,12 +31,42 @@ def build_mysql_url(config: DatabaseConfig) -> URL:
     )
 
 
+def _production_tls(config: DatabaseConfig) -> ssl.SSLContext:
+    """Require TLS. Only an explicit Railway opt-in may skip server authentication."""
+    mode = os.getenv("DB_TLS_MODE", "verify-full")
+    ca_file = os.getenv("DB_CA_FILE") or None
+    ca_pem = os.getenv("DB_CA_PEM") or None
+    if mode == "verify-full":
+        if ca_file and ca_pem:
+            raise ValueError("Set only one of DB_CA_FILE or DB_CA_PEM")
+        return ssl.create_default_context(cafile=ca_file, cadata=ca_pem)
+    if mode != "railway-private":
+        raise ValueError("DB_TLS_MODE must be verify-full or railway-private")
+    if ca_file or ca_pem:
+        raise ValueError("Use verify-full with DB_CA_FILE or DB_CA_PEM")
+    if (config.host != "mysql.railway.internal" or config.port != 3306
+            or not all(os.getenv(key, "").strip() for key in (
+                "RAILWAY_PROJECT_ID", "RAILWAY_ENVIRONMENT_ID", "RAILWAY_SERVICE_ID"
+            ))):
+        raise ValueError("railway-private requires Railway and mysql.railway.internal:3306")
+
+    # PyMySQL requires TLS when passed an explicit SSLContext. Never retry in plaintext.
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    logging.getLogger(__name__).warning(
+        "Railway private MySQL: TLS required, server certificate and hostname not verified"
+    )
+    return context
+
+
 def create_mysql_engine(config: DatabaseConfig | None = None, env_path: Path | None = None) -> Engine:
     """Crée un moteur SQLAlchemy connecté à la base `stockguard_ai`."""
     db_config = config or get_database_config(env_path=env_path)
     options = {}
     if os.getenv("STOCKGUARD_ENV") == "production":
-        options["ssl"] = ssl.create_default_context(cafile=os.getenv("DB_CA_FILE") or None)
+        options["ssl"] = _production_tls(db_config)
         options["connect_timeout"] = 8
     return create_engine(
         build_mysql_url(db_config),
