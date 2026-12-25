@@ -19,7 +19,7 @@ from src.simulation.comparison import differences
 from src.simulation.scenario import Scenario
 from src.simulation.sensitivity import sweep
 
-from . import indicators
+from . import indicators, merchant
 
 
 def overview(s, shop, h, rules):
@@ -34,6 +34,8 @@ def overview(s, shop, h, rules):
         (ImportRecord, ImportRecord.created_at), (Forecast, Forecast.forecast_created_at),
         (Inventory, Inventory.updated_at))]
     rows, paths = analyze(s, sid, h, rules) if origin else ([], {})
+    for row in rows:
+        row.update(confidence=merchant.reliability(row.get("wape")), decision=merchant.describe(row))
     valid = [r for r in rows if r["run"]]
     for row in valid:
         row["demand"] = sum(day.demand for day in paths[row["sku"]])
@@ -94,7 +96,8 @@ def portfolio(s, shop, request, kind):
     for r in filtered:
         p, supplier = products[r["sku"]]
         q = r.get("order_qty")
-        result.append(dict(r, supplier=supplier, priority=p.priority_level, minimum=p.min_order_qty,
+        result.append(dict(r, decision=merchant.describe(r), confidence=merchant.reliability(r.get("wape")),
+                           supplier=supplier, priority=p.priority_level, minimum=p.min_order_qty,
                            maximum=p.max_order_qty, cost=q*p.purchase_cost if q is not None else None,
                            arrival=r["order_date"]+timedelta(days=r["lead"]+1) if r.get("order_date") else None,
                            projected=max(0, paths[p.sku][-1].remaining-r["target"]) if r["run"] else None))

@@ -68,14 +68,14 @@ def read_tabular_file(source: Path | BinaryIO | bytes, filename: str | None = No
 
     ext = Path(resolved_name).suffix.lower()
     if ext == ".xlsx":
-        df = pd.read_excel(BytesIO(raw_bytes), engine="openpyxl")
+        df = pd.read_excel(BytesIO(raw_bytes), engine="openpyxl", dtype=str, keep_default_na=False)
         return df, ext.lstrip(".")
 
     if ext == ".csv":
         for encoding in ("utf-8-sig", "utf-8", "latin-1"):
             try:
                 text_data = raw_bytes.decode(encoding)
-                df = pd.read_csv(BytesIO(text_data.encode("utf-8")), sep=None, engine="python")
+                df = pd.read_csv(BytesIO(text_data.encode("utf-8")), sep=None, engine="python", dtype=str, keep_default_na=False)
                 return df, "csv"
             except Exception:
                 continue
@@ -134,7 +134,7 @@ def validate_and_clean_dataframe(df_raw: pd.DataFrame, import_type: str) -> Impo
     schema = get_import_schema(import_type)
     df = df_raw.copy()
     df.columns = [str(col).strip().lower() for col in df.columns]
-    df = df.dropna(how="all").reset_index(drop=True)
+    df = df.replace(r"^\s*$", pd.NA, regex=True).dropna(how="all")
 
     missing_cols = [col for col in schema.required_columns if col not in df.columns]
     if missing_cols:

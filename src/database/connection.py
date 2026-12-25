@@ -1,5 +1,7 @@
 """Connexion SQLAlchemy + PyMySQL, gestion de session et initialisation idempotente."""
 
+import os
+import ssl
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -31,8 +33,14 @@ def build_mysql_url(config: DatabaseConfig) -> URL:
 def create_mysql_engine(config: DatabaseConfig | None = None, env_path: Path | None = None) -> Engine:
     """Crée un moteur SQLAlchemy connecté à la base `stockguard_ai`."""
     db_config = config or get_database_config(env_path=env_path)
+    options = {}
+    if os.getenv("STOCKGUARD_ENV") == "production":
+        options["ssl"] = ssl.create_default_context(cafile=os.getenv("DB_CA_FILE") or None)
+        options["connect_timeout"] = 8
     return create_engine(
         build_mysql_url(db_config),
+        connect_args=options,
+        hide_parameters=True,
         pool_pre_ping=True,
         pool_recycle=1800,
         future=True,

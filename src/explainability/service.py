@@ -16,7 +16,7 @@ def explain(session, sid, sku, h=30, budget=350000, options=Options(), action=No
     row = next((x for x in rows if x["sku"] == sku), None)
     if row is None:
         raise ValueError("Référence absente du magasin.")
-    result = dict(store=sid, sku=sku, origin=row["origin"], run=row["run"], horizon=h)
+    result = dict(advice=dict(row), store=sid, sku=sku, origin=row["origin"], run=row["run"], horizon=h)
     if not row["run"]:
         return result | dict(error=row["reason"]+" Besoin inconnu. Sans ventes, aucune prévision ne peut être estimée.")
     df, _ = load_store_sales_dataframe(session, sid)
