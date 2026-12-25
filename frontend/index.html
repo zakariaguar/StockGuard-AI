@@ -2,13 +2,7 @@
 <html lang="fr" data-theme="dark">
   <head>
     <meta charset="utf-8" />
-    <script>
-      // Resolve the saved preference before first paint. The default is always dark.
-      try {
-        if (localStorage.getItem("sg-theme") === "light") document.documentElement.dataset.theme = "light"
-        if (localStorage.getItem("sg-language") === "en") document.documentElement.lang = "en"
-      } catch { /* Storage may be disabled. */ }
-    </script>
+    <script src="/preferences.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="/favicon.svg" />
     <title>StockGuard AI</title>

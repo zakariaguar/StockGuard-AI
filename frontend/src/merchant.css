@@ -1,0 +1,54 @@
+/* Account and merchant workflows use the existing theme roles. */
+.account {min-height:100dvh;padding:24px clamp(18px,6vw,110px);background:radial-gradient(ellipse at 12% 50%,color-mix(in srgb,var(--blue) 9%,transparent),transparent 65%)}
+.account>.row {font-size:20px;letter-spacing:-.7px}
+.account .language {font-size:13px}
+.access {display:grid;grid-template-columns:minmax(0,1fr) minmax(350px,445px);gap:7vw;align-items:center;max-width:1100px;margin:auto;min-height:calc(100dvh - 90px);padding-block:24px}
+.pitch h1 {font-size:clamp(40px,4.1vw,64px);letter-spacing:-.055em;line-height:1.08;margin:24px 0}
+.pitch p {font-size:17px;max-width:410px;line-height:1.65}
+.access form {padding:clamp(20px,3vw,36px);gap:16px;border-radius:18px}
+.access h2 {font-size:25px;letter-spacing:-1px}
+.access label {display:grid;gap:6px;font-size:13px;font-weight:550;min-width:0}
+.access input,.access select,.access .primary {width:100%;min-height:43px;min-width:0;font-size:15px}
+.account-store {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px}
+.pass {position:relative}
+.pass input {padding-right:42px}
+.pass button {position:absolute;bottom:4px;right:6px}
+.wizard {display:grid;gap:6px}
+.wizard button {justify-content:flex-start;gap:12px;border-radius:9px;padding:12px;text-align:left;font-weight:550}
+.wizard b {display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--raised);color:var(--secondary)}
+.wizard small {display:block;margin-top:3px;font-weight:400}
+.wizard button:hover {background:var(--hover)}
+.wizard [aria-current] {background:var(--tab-bg);color:var(--tab-ink)}
+.wizard [aria-current] b {background:var(--brand);color:var(--primary-ink)}
+.workbench .drop {display:flex;position:relative;min-height:146px;padding:22px;flex-direction:column;align-items:center;justify-content:center;gap:9px;border-radius:10px;background:var(--control);border:1px dashed var(--control-hover-line);text-align:center;cursor:pointer}
+.drop input {position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.workbench .drop:focus-within,.workbench .drop:hover {border-color:var(--brand)}
+.business .commerce-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:16px;align-items:end}
+.business .commerce-fields>* {min-width:0;max-width:100%}
+.business form fieldset {min-inline-size:0}
+.business progress {width:100%;accent-color:var(--brand)}
+.business .stats {grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.business .stats strong {overflow-wrap:anywhere}
+.business .tag {width:fit-content}
+.business select.product {max-width:min(560px,75vw)}
+.business form .primary {align-self:flex-start;min-height:42px;padding-inline:22px}
+@media(max-width:760px){
+ .access {display:block;max-width:455px;padding:28px 0;min-height:0}
+ .pitch {display:none}
+ .account {padding:18px 14px}
+ .account>.row {font-size:17px}
+ .access input,.access select {font-size:16px}
+ .wizard {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .wizard button {padding:8px 6px;gap:6px;font-size:12px}
+ .wizard b {flex-shrink:0;width:24px;height:24px}
+ .wizard small {font-size:11px}
+ .business form .primary {width:100%}
+ .business .stats {grid-template-columns:repeat(2,minmax(0,1fr))}
+ header .store {flex:1}
+ header .icon {flex-shrink:0}
+}
+@media(max-width:440px){
+ header .search {display:none}
+ .account-store {grid-template-columns:1fr}
+ .business .title>div {max-width:100%}
+}

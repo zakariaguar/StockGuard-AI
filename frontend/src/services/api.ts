@@ -1,43 +1,29 @@
-const base = "/api/v1"
+const base="/api/v1"
+let profile=""
+export function bindProfile(value:string){profile=value}
 
-// The only alternate scope is a fixed test workspace authorised by the server.
-// Keep the selection tab-local so another tab cannot redirect an ongoing upload.
-function initialScope(){
-  try{return sessionStorage.getItem("sg-import-workspace")==="local"}catch{return false}
-}
-let local=initialScope()
-export function selectWorkspace(value:boolean){
-  local=value
-  try{
-    if(value)sessionStorage.setItem("sg-import-workspace","local")
-    else sessionStorage.removeItem("sg-import-workspace")
-  }catch{/* keep the selection in memory */}
+export function accountChanged(path:string){
+  try{localStorage.setItem("sg-session-change",String(Date.now()))}catch{/* other tabs recheck on focus */}
+  window.location.replace(path)
 }
 
-export async function request<T>(path:string,init:RequestInit={},personal=local):Promise<T>{
+export async function request<T>(path:string,init:RequestInit={}):Promise<T>{
   const headers=new Headers(init.headers)
-  if(personal)headers.set("X-StockGuard-Workspace","local")
-  const response=await fetch(base+path,{...init,headers,credentials:"omit"})
-  if (!response.ok) {
-    const body = await response.json().catch(() => null)
-    throw new Error(body?.error?.code ?? "HTTP " + response.status)
+  headers.set("X-StockGuard-Request","1")
+  if(profile)headers.set("X-StockGuard-Profile",profile)
+  const response=await fetch(base+path,{...init,headers,credentials:"same-origin",cache:"no-store"})
+  if(!response.ok){
+    if(response.status===401&&profile&&!path.startsWith("/auth/"))window.location.replace("/login")
+    const body=await response.json().catch(()=>null)
+    throw new Error(body?.error?.code??"unavailable")
   }
   return response.json()
 }
 
-export interface Health {
-  status: "ok"
-  database: "connected"
-  local_only: true
-}
-
-export async function getHealth(signal: AbortSignal): Promise<Health> {
-  const data = await request<Partial<Health> | null>("/health", {
-    cache: "no-store",
-    signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
-  })
-  if (data?.status !== "ok" || data.database !== "connected" || data.local_only !== true) {
+export interface Health {status:"ok";database:"connected";local_only:boolean}
+export async function getHealth(signal:AbortSignal):Promise<Health>{
+  const data=await request<Health>("/health",{signal:AbortSignal.any([signal,AbortSignal.timeout(5000)])})
+  if(data?.status!=="ok"||data.database!=="connected"||typeof data.local_only!=="boolean")
     throw new Error("invalid_health_response")
-  }
-  return { status: data.status, database: data.database, local_only: data.local_only }
+  return data
 }

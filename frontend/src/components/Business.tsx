@@ -31,12 +31,10 @@ export function useList(path:string,enabled=true){
   return useCollection(path,enabled,data=>data.rows)
 }
 export function Page({title,sub,tools,children,period=true}:{title:string;sub?:string;tools?:ReactNode;children:ReactNode;period?:boolean}){
-  const {h,setH,shop}=useStore()
-  const {demo,warning}=useLocale()
+  const {h,setH}=useStore()
   return <div className="page business"><div className="row wrap title"><div><h1>{title}</h1>{sub&&<p>{sub}</p>}</div>
     <div className="grouped wrap">{tools}{period&&<Period value={h} change={setH}/>}</div></div>
-    {children}
-    {shop.demo&&<small className="provenance">{demo} · {warning}</small>}</div>
+    {children}</div>
 }
 export function Panel({title,tools,children,cls=""}:{title?:string;tools?:ReactNode;children:ReactNode;cls?:string}){
   return <section className={"panel stack "+cls}>{(title||tools)&&<div className="row wrap"><h2>{title}</h2>{tools}</div>}{children}</section>
@@ -54,16 +52,17 @@ export function Problem({error}:{error:Error|null}){
   const {t}=useLocale()
   if(!error)return null
   const msg:Record<string,string>={
-    missing_dependencies:t("Références manquantes. Relancez la validation pour vérifier les fichiers requis.","Missing references. Validate again to check required files."),
+    count_date_required:t("Ajoutez la date du comptage pour chaque produit. Utilisez la dernière date de vente du magasin.","Add a count date for each product. Use your store’s most recent sales date."),
+    missing_dependencies:t("Références manquantes. Vérifiez les fichiers requis et déposez à nouveau le fichier.","Missing references. Check the required files and upload again."),
     data_conflict:t("Conflit de données. Vérifiez les identifiants et les quantités du fichier.","Data conflict. Check file identifiers and quantities."),
-    demo_preview_only:t("La démo est protégée. Ouvrez Mon magasin.","The demo is protected. Open My store."),
-    workspace_unavailable:t("Magasin indisponible. Vérifiez la configuration de test.","Store unavailable. Check the test configuration."),
+    store_busy:t("Une opération est en cours. Patientez quelques instants.","Another operation is in progress. Try again shortly."),
+    insufficient_history:t("Vérifiez les stocks et ajoutez au moins sept dates de vente par produit.","Check your stock counts and add at least seven sales dates per product."),
     invalid_file:t("Fichier illisible. Vérifiez le format CSV ou XLSX.","Unreadable file. Check CSV or XLSX format."),
     upload_too_large:t("Le fichier dépasse 20 Mo.","File exceeds 20 MB."),
-    preview_mismatch_or_invalid:t("Fichier modifié. Recommencez la validation.","File changed. Validate again."),
-    validation:t("Paramètres invalides. Vérifiez les limites et les pondérations.","Invalid settings. Check ranges and weights."),
-    database_error:t("Base de données indisponible.","Database unavailable."),
-    invalid_inputs_or_missing_data:t("Vérifiez les paramètres et les données du magasin (références, dates, stocks et prévisions F2H).","Check settings and store data (references, dates, counts and F2H forecasts).")
+    preview_mismatch_or_invalid:t("Fichier modifié. Déposez-le à nouveau.","File changed. Upload it again."),
+    validation:t("Vérifiez les champs et les montants.","Check the fields and amounts."),
+    database_error:t("Service indisponible. Réessayez dans un instant.","Service unavailable. Please try again shortly."),
+    invalid_inputs_or_missing_data:t("Vérifiez vos ventes et la date du stock puis analysez le magasin depuis la page Import.","Check sales and the count date, then analyse your store on the Import page.")
   }
   return <div role="alert" className="notice">{msg[error.message]||t("Opération impossible. Vérifiez les données et la connexion, puis réessayez.","Operation failed. Check the data and connection and retry.")}</div>
 }
@@ -75,16 +74,6 @@ export function Field({label,children}:{label:string;children:ReactNode}){
 }
 export function Numeric({label,value,change,min=0,max,step=1}:{label:string;value:number;change:(n:number)=>void;min?:number;max?:number;step?:number}){
   return <Field label={label}><input className="btn" type="number" min={min} max={max} step={step} required value={Number.isFinite(value)?value:""} onChange={e=>change(e.target.valueAsNumber)}/></Field>
-}
-export function validWeights(values:number[]){
-  return values.reduce((total,value)=>total+value,0)===100
-}
-export function Weights({values,change,cls="triple"}:{values:number[];change:(v:number[])=>void;cls?:string}){
-  const {t}=useLocale()
-  const labels=[t("Marge","Margin"),"Service",t("Priorité","Priority")]
-  return <div className={cls}>{values.map((w,i)=>
-    <Numeric key={i} label={labels[i]+" %"} value={w} max={100}
-      change={v=>change(values.map((x,k)=>i===k?v:x))}/>)}</div>
 }
 export function Product({rows,value,change}:{rows:Row[];value:string;change:(sku:string)=>void}){
   const {t}=useLocale()
@@ -125,7 +114,11 @@ export function Grid({rows,cols,title,open,tools,file,initial=""}:{rows:Row[];co
   const last=Math.max(0,Math.ceil(data.length/10)-1),current=Math.min(page,last)
   return <section className="panel tablepanel ledger"><div className="row wrap"><h2>{title} <small>/ {n(data.length)}</small></h2>
     <div className="grouped wrap">{tools}<label className="filter"><Search size={14}/><input type="search" aria-label={t("Rechercher","Search")} placeholder={t("Rechercher","Search")} value={search} onChange={e=>{go(0);set(e.target.value)}}/></label>
-    {file&&<Export name={file} data={data}/>}</div></div>
+    {file&&<button type="button" className="btn export" disabled={!data.length} onClick={()=>download(file,data.map(row=>
+      Object.fromEntries(cols.map(([key,label,render])=>{
+        const value=render?.(row)
+        return [label,typeof value==="string"?value:row[key]]
+      }))))}><Download size={14}/>CSV</button>}</div></div>
     <div className="scroll"><table><thead><tr>{cols.map(([k,l])=><th key={k} aria-sort={sort!==k?"none":dir===1?"ascending":"descending"}><button onClick={()=>{order(sort===k?-dir:1);by(k);go(0)}}>{l}<ArrowUpDown size={11}/></button></th>)}</tr></thead>
       <tbody>{data.slice(current*10,current*10+10).map((r,i)=><tr key={i} className={open?"actionable":""} onClick={()=>open?.(r)}>{cols.map(([k,,render],j)=>{
         const value=render?render(r):r[k]??"—"

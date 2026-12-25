@@ -1,39 +1,36 @@
 import {useState,type ReactNode} from "react"
-import {useQuery} from "@tanstack/react-query"
-import {useLocation} from "react-router-dom"
-import {Play,History} from "lucide-react"
-import {useLocale} from "@/lib/locale"
+import {useQuery,useMutation,useQueryClient} from "@tanstack/react-query"
+import {History} from "lucide-react"
 import {useStore} from "@/layouts/Root"
+import {useLocale} from "@/lib/locale"
 import {request} from "@/services/api"
-import {type Row,Weights,validWeights,Numeric,Field,QueryState,Export} from "./Business"
+import {QueryState,Field,Problem,post,type Row} from "./Business"
 
-export function usePlan(){
-  const {shop,h}=useStore()
-  const {state}=useLocation()
-  const [plan,update]=useState({budget:3500,strategy:"D",weights:shop.defaults.weights,priorities:[1,2,3,4,5],reserve:0,...state?.plan} as
-    {budget:number;strategy:string;weights:number[];priorities:number[];reserve:number})
-  const {budget,strategy,priorities,reserve,weights}=plan
-  return {plan,update,args:{horizon:h,budget,strategy,priorities,reserve,weights:strategy==="D"?weights:shop.defaults.weights}}
-}
-export function Planner({config,children,pending,run,label,disabled=false}:{config:ReturnType<typeof usePlan>;children?:ReactNode;pending:boolean;run:()=>void;label:string;disabled?:boolean}){
-  const {t}=useLocale(),{money}=useStore()
-  const {plan:p,update:set}=config
-  const weights=p.strategy==="D",valid=!weights||validWeights(p.weights)
-  return <form className="panel" onSubmit={e=>{e.preventDefault();if(valid&&!pending&&!disabled)run()}}><fieldset className="stack" disabled={pending}>
-    <h2>{t("Configuration","Configuration")}</h2>
-    <Numeric label={"Budget · "+money} min={0} max={999999999} step={0.01} value={p.budget} change={budget=>set({...p,budget})}/>
-    <Field label={t("Objectif","Objective")}><select value={p.strategy} onChange={e=>set({...p,strategy:e.target.value})}>
-      {t("A · Maximiser la marge|B · Réduire les pertes|C · Produits prioritaires|D · Objectifs équilibrés","A · Maximise margin|B · Minimise unmet demand|C · Prioritise essentials|D · Balanced objectives").split("|").map(s=><option key={s[0]} value={s[0]}>{s}</option>)}</select></Field>
-    {weights&&<Weights values={p.weights} change={weights=>set({...p,weights})}/>}
-    {!valid&&<div className="notice" role="alert">{t("Total attendu de 100 %","Weights must total 100%")}</div>}
-    <details><summary>{t("Priorités et réserve","Priorities and reserve")}</summary>
-      <div className="triple">{p.priorities.map((w,i)=><Numeric label={"P"+(i+1)} key={i} min={1} max={100} value={w} change={v=>set({...p,priorities:p.priorities.map((x,k)=>i===k?v:x)})}/>)}
-        <Numeric label={t("Réserve %","Reserve %")} value={p.reserve} change={reserve=>set({...p,reserve})} max={100}/></div>
-    </details>
-    {children}
-    <button type="submit" className="btn primary" disabled={disabled||pending||!valid}><Play size={14}/>{pending?t("Calcul en cours…","Computing…"):label}</button>
-    <small>{t("Calcul indicatif · Aucune commande transmise","Projections only · No orders placed")}</small>
-  </fieldset></form>
+export function DecisionForm({path,label,extra,children,render,disabled=false}:{
+  path:string;label:string;extra?:Row;children?:ReactNode;render:(result:Row)=>ReactNode;disabled?:boolean
+}){
+  const {t}=useLocale(),{h,money}=useStore(),qc=useQueryClient()
+  const [budget,amount]=useState(""),[goal,choose]=useState("D")
+  const goals=[t("Augmenter mes bénéfices estimés","Increase estimated profit"),t("Éviter les ruptures","Avoid stockouts"),t("Prioriser les produits essentiels","Prioritise essential products"),t("Trouver le meilleur équilibre","Find the best balance")]
+  const body={budget,horizon:h,strategy:goal,...extra}
+  const q=useMutation({mutationFn:(values:Row)=>post("/"+path,values),onSuccess:()=>qc.invalidateQueries({queryKey:["history",path]})})
+  const current=q.data&&JSON.stringify(q.variables)===JSON.stringify(body)
+  return <>
+    <form className="panel stack" onSubmit={e=>{e.preventDefault();if(!q.isPending&&!disabled)q.mutate(body)}}>
+      <fieldset disabled={q.isPending} className="stack">
+        <div className="commerce-fields">
+          <Field label={t("Budget disponible","Available budget")+" · "+money}><input className="btn" required type="number" name="budget" inputMode="decimal" value={budget} min={0} max={999999999} step=".01" onChange={e=>amount(e.target.value)}/></Field>
+          {path==="optimization"&&<Field label={t("Mon objectif","My goal")}><select value={goal} onChange={e=>choose(e.target.value)}>{goals.map((v,i)=><option key={i} value={"ABCD"[i]}>{v}</option>)}</select></Field>}
+          {children}
+        </div>
+        <button type="submit" className="btn primary" disabled={disabled||q.isPending}>{q.isPending?t("Préparation en cours…","Working…"):label}</button>
+      </fieldset>
+      {q.isPending&&<progress aria-label={label}/>}
+      <Problem error={q.error}/>
+      {q.data&&!current&&<p>{t("Relancez pour actualiser les résultats.","Run again to update your results.")}</p>}
+    </form>
+    {current&&render(q.data!)}
+  </>
 }
 
 export function Archive({path,render}:{path:"optimization"|"simulation";render:(r:Row)=>ReactNode}){
@@ -42,24 +39,12 @@ export function Archive({path,render}:{path:"optimization"|"simulation";render:(
   const q=useQuery({queryKey:["history",path],enabled:show,queryFn:()=>request<Row[]>("/"+path)})
   const archive=useQuery({queryKey:["archive",path,id],enabled:!!id,queryFn:()=>request<Row>("/"+path+"/"+encodeURIComponent(id))})
   return <section className="panel stack archive">
-    <button className="link" aria-expanded={show} onClick={()=>{set(!show);pick("")}}><History size={16}/>{t("Historique des calculs enregistrés","Saved runs")}</button>
+    <button className="link" aria-expanded={show} onClick={()=>{set(!show);pick("")}}><History size={16}/>{t("Mes sauvegardes","Saved plans")}</button>
     {show&&<><QueryState q={q}/>{q.data&&(!q.data.length?<small>{t("Aucune archive dans ce magasin","No archives for this store")}</small>:
       <select aria-label={t("Archive","Archive")} value={id} onChange={e=>pick(e.target.value)}><option value="">{t("Sélectionner une archive","Choose a saved run")}</option>
-        {q.data.map(r=><option key={r.run_id??r.id} value={r.run_id??r.id}>{r.scenario_name??r.strategy} · {r.run_id??r.created_at}</option>)}</select>)}
+        {q.data.map(r=><option key={r.run_id??r.id} value={r.run_id??r.id}>{r.scenario_name??t("Liste d’achats","Shopping list")} · {String(r.created_at||r.max||"").replace("T"," ")}</option>)}</select>)}
       {id&&<QueryState q={archive}/>}
-      {id&&archive.data&&<><div className="row"><small>{t("Archive · lecture seule","Archive · read only")}</small><Export name={path+"-archive"} data={archive.data}/></div>{render(archive.data)}</>}
+      {id&&archive.data&&<><div className="row"><small>{t("Archive · lecture seule","Archive · read only")}</small></div>{render(archive.data)}</>}
     </>}
   </section>
-}
-
-export function useStatus(){
-  const {t,en,reason}=useLocale()
-  const {shop:{decisions:words}}=useStore()
-  return (s:string)=>{
-    if(!s)return "—"
-    if(s==="Réalisable")return t("Réalisable · optimalité non prouvée",words[s])
-    if(!en)return s
-    if(s.startsWith("Arbitrage global"))return s.replace("Arbitrage global","Portfolio trade-off").replace("Reste","Remaining").replace("u. du besoin F5.","units of F5 need.").replace("Aucune vente supplémentaire estimée au-delà.","No additional sales expected beyond this quantity.").replace("Solde inférieur au coût d’un conditionnement.","Balance below pack cost.")
-    return words[s]||reason(s)
-  }
 }

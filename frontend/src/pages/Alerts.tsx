@@ -9,7 +9,7 @@ import {Drawer} from "@/components/Controls"
 import {Page,Grid,Facts,Stats,Problem,QueryState,Refresh,Tabs,useCollection,post,type Row} from "@/components/Business"
 
 export default function Alerts(){
-  const {nav,t,n,dt,levels,reason}=useLocale(),{shop,h,money}=useStore()
+  const {nav,t,n,dt,levels}=useLocale(),{shop,h,money}=useStore()
   const q=useCollection("alerts"),qc=useQueryClient()
   const [level,filter]=useState(""),[kind,choose]=useState(""),[day,date]=useState("")
   const [tab,switchTab]=useState(0),[id,select]=useState<number>()
@@ -43,7 +43,7 @@ export default function Alerts(){
         <input className="btn" aria-label={created} type="date" value={day} onChange={e=>date(e.target.value)}/>
       </div>
       <Grid key={[tab,kind,level,day].join()} title={tab?resolved:t("À traiter","To review")} rows={rows} open={r=>{resolve.reset();select(r.id)}} cols={[
-        ["sku","SKU"],["name",t("Produit","Product")],["alert_type","Type",r=>types[r.alert_type]],["severity",t("Niveau","Severity"),severity],
+        ["sku",t("Référence produit","Product reference")],["name",t("Produit","Product")],["alert_type","Type",r=>types[r.alert_type]],["severity",t("Niveau","Severity"),severity],
         ["created_at",created,r=>stamp(r.created_at)],[tab?"resolved_at":"estimated_stockout_date",tab?t("Résolution","Resolved"):t("Rupture estimée","Projected outage"),r=>tab?stamp(r.resolved_at):dt(r.estimated_stockout_date,true)]
       ]}/>
     </>}
@@ -52,8 +52,7 @@ export default function Alerts(){
       <Facts items={[[created,stamp(selected.created_at)],[t("Résolution","Resolved"),stamp(selected.resolved_at)],
         [t("Rupture estimée","Projected outage"),dt(selected.estimated_stockout_date,true)],[t("Manque","Shortage"),n(selected.shortage_qty,1,"u.")],
         [t("Excédent","Excess"),n(selected.excess_qty)],[t("Capital immobilisé","Tied-up capital"),n(selected.immobilized_capital,2,money)]]}/>
-      {selected.reason&&<p>{reason(selected.reason)}</p>}
-      <Link className="btn" to={"/"+links[selected.alert_type]+"?sku="+encodeURIComponent(selected.sku)}>{t("Voir le calcul actuel","View current analysis")}</Link>
+      <Link className="btn" to={"/"+links[selected.alert_type]+"?sku="+encodeURIComponent(selected.sku)}>{t("Voir les conseils","View current analysis")}</Link>
       <Problem error={resolve.error}/>
       {!selected.is_resolved&&<button className="btn primary resolve" disabled={resolve.isPending} onClick={()=>{
         if(confirm(t("Confirmer la résolution de cette alerte ?","Confirm resolution of this alert?")))resolve.mutate(selected.id)

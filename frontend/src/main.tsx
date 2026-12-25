@@ -12,7 +12,16 @@ const Studio=lazy(()=>import("./pages/Studio"))
 const client=new QueryClient({defaultOptions:{queries:{
   staleTime:60000, retry:1, refetchOnWindowFocus:false, networkMode:"always"
 }}})
-const router=createBrowserRouter([{path:"/",element:<Root/>,children:[
+function PageError(){
+  const en=document.documentElement.lang==="en"
+  return <main className="page stack" role="alert">
+    <h1>StockGuard AI</h1>
+    <p>{en?"This page could not load. Check your connection and try again.":"Cette page n’a pas pu se charger. Vérifiez votre connexion et réessayez."}</p>
+    <div><button className="btn primary" onClick={()=>window.location.reload()}>{en?"Try again":"Réessayer"}</button></div>
+  </main>
+}
+const router=createBrowserRouter([{path:"/",element:<Root/>,errorElement:<PageError/>,children:[
+  {path:"login",element:<Loading/>},
   {index:true,element:<Suspense fallback={<Loading/>}><Dashboard/></Suspense>},
   {path:"simulation",element:<Suspense fallback={<Loading/>}><Studio/></Suspense>},
   {path:"data",lazy:async()=>({Component:(await import("./pages/Catalogue")).default})},

@@ -3,7 +3,6 @@ import { Table2, ChartNoAxesCombined } from "lucide-react"
 import type { Dashboard, DemandSeries, Value } from "@/lib/domain"
 import { useTheme } from "@/lib/theme"
 import { useLocale } from "@/lib/locale"
-import { useStore } from "@/layouts/Root"
 
 import { Plot } from "./Business"
 
@@ -31,8 +30,7 @@ export function DemandChart({chart,past,future,label,digits=1}:{
 }
 
 export default function Demand({data}:{data:Dashboard}){
-  const {t,n,dt,warning}=useLocale()
-  const {shop}=useStore()
+  const {t,n,dt}=useLocale()
   const [tab,setTab]=useState(false)
   const title=t("Ventes et demande","Sales & demand")
   const past=t("Ventes","Sales"), future=t("Prévision","Forecast")
@@ -47,6 +45,6 @@ export default function Demand({data}:{data:Dashboard}){
         <tbody>{days.map((d,i)=><tr key={d}><td>{dt(d,true)}</td><td>{n(observed[i])}</td><td>{n(predicted[i],2)}</td></tr>)}</tbody></table></div>:
       <DemandChart label={title} chart={data.chart} past={past} future={future}/>}
     <footer><span>{t("Unités / jour","Units / day")} · {data.valid.length}/{data.count} {t("produits évalués","items assessed")}</span>
-      {shop.demo&&<span className="yellow">{warning}</span>}</footer>
+      </footer>
   </section>
 }

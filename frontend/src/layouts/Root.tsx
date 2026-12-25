@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from "react"
 import { NavLink, Outlet, useLocation, useNavigate, useOutletContext } from "react-router-dom"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { LayoutDashboard, Database, PackageMinus, Boxes, Truck, ChartSpline, Wallet, SlidersHorizontal,
-  ScanSearch, Columns3, Bell, Settings2, PanelLeft, Search, Store, X, Globe, Sun, Moon, RefreshCw } from "lucide-react"
+  ScanSearch, Columns3, Bell, Settings2, PanelLeft, Search, Store, X, Globe, Sun, Moon, RefreshCw,LogOut } from "lucide-react"
 import { useTheme } from "@/lib/theme"
 import { useHealth } from "@/hooks/useHealth"
-import { request,selectWorkspace } from "@/services/api"
+import { request,bindProfile,accountChanged } from "@/services/api"
+import { Account } from "@/pages/Account"
 import { Language,useLocale } from "@/lib/locale"
 import { type Horizon, type Settings } from "@/lib/domain"
 import { Drawer, Loading, Failure } from "@/components/Controls"
@@ -15,21 +16,19 @@ const icons=[LayoutDashboard,Database,PackageMinus,Boxes,Truck,ChartSpline,Walle
 const groups=[[0],[1,2,3,4],[5,6,7],[8,9],[10,11]]
 type Rules=Settings["defaults"]
 type Profile={shop:Settings;original:Rules}
-async function loadStore():Promise<Profile>{
-  const shop=await request<Settings>("/settings").catch(error=>{
-    if(!["workspace_unavailable","invalid_workspace"].includes(error.message))throw error
-    selectWorkspace(false)
-    window.location.replace("/data")
-    throw error
-  })
-  const original=shop.defaults
+async function loadStore():Promise<Profile|null>{
   try{
-    const raw=shop.profile&&localStorage.getItem("sg-rules-"+shop.profile)
-    if(raw)shop.defaults=await request<Rules>("/settings/validate",{method:"POST",headers:{"Content-Type":"application/json"},body:raw})
-  }catch{ /* Inaccessible or stale preferences cannot override server defaults. */ }
-  return {shop,original}
+    if(!(await request<{signed_in:boolean}>("/auth/session")).signed_in)return null
+    const shop=await request<Settings>("/settings")
+    if(!shop.authenticated||shop.demo)return null
+    bindProfile(shop.profile)
+    return {shop,original:shop.defaults}
+  }catch(e){
+    if((e as Error).message==="sign_in")return null
+    throw e
+  }
 }
-type Context={original:Rules;apply:(r:Rules)=>boolean;dense:boolean;setDense:(v:boolean)=>void;toggleLanguage:()=>void;shop:Settings;h:Horizon;setH:(h:Horizon)=>void;money:string}
+type Context={original:Rules;dense:boolean;setDense:(v:boolean)=>void;toggleLanguage:()=>void;shop:Settings;h:Horizon;setH:(h:Horizon)=>void;money:string}
 export const useStore=()=>useOutletContext<Context>()
 
 export function Root(){
@@ -54,7 +53,7 @@ function ThemeToggle(){
 }
 
 function Shell({toggle}:{toggle:()=>void}){
-  const {en,t,unit,nav,groups:labels,demo}=useLocale()
+  const {en,t,nav,groups:labels}=useLocale()
   const [compact,setCompact]=useState(false)
   const [mobile,setMobile]=useState(false)
   const [alerts,setAlerts]=useState(false)
@@ -77,18 +76,9 @@ function Shell({toggle}:{toggle:()=>void}){
       return ()=>clearTimeout(timer)
     }
   },[health.isError,health.isSuccess])
-  const settings=useQuery({queryKey:["shop"],queryFn:loadStore})
+  const settings=useQuery({queryKey:["shop"],queryFn:loadStore,retry:false,refetchInterval:60000,refetchOnWindowFocus:"always"})
   const shop=settings.data?.shop
   const h=period??shop?.defaults.horizon??30
-  function apply(defaults:Rules){
-    qc.setQueryData<Profile>(["shop"],p=>p&&({...p,shop:{...p.shop,defaults}}))
-    setH(defaults.horizon)
-    if(!shop?.profile)return false
-    try{
-      localStorage.setItem("sg-rules-"+shop.profile,JSON.stringify(defaults))
-      return true
-    }catch{return false}
-  }
   const navigate=useNavigate()
   const location=useLocation()
   const search=()=>{
@@ -116,12 +106,38 @@ function Shell({toggle}:{toggle:()=>void}){
     document.querySelector<HTMLButtonElement>(".mobileOnly")?.focus()
     return ()=>media.removeEventListener("change",hide)
   },[mobile])
-  const notification=useQuery({queryKey:["alerts"],enabled:alerts||!!shop,queryFn:()=>request<{rows:{
-    id:number;alert_type:string;product_id:number;is_resolved:boolean;created_at:string
-  }[];has_more:boolean}>("/alerts?limit=50")})
+  const notification=useQuery({queryKey:["alerts"],enabled:!!shop,queryFn:()=>request<{rows:{
+    id:number;alert_type:string;sku:string;name:string;is_resolved:boolean;created_at:string
+  }[];has_more:boolean}>("/alerts?limit=50&details=true")})
+  const needsSales=!!shop&&[2,3,4,5,6,7,8,9].some(i=>paths[i]===location.pathname)
+  const progress=useQuery({queryKey:["onboarding"],enabled:needsSales,
+    queryFn:()=>request<{ready:number}>("/onboarding")})
   const menu=t("Navigation","Navigation")
   const status=health.isPending?t("Vérification…","Checking…"):health.isSuccess?t("Connecté","Connected"):t("Hors ligne","Offline")
-  const shopName=shop?.demo && shop.name==="Magasin de démonstration StockGuard"?t("Magasin démo UCI","UCI demo store"):shop?.import_workspace?t("Mon magasin","My store"):shop?.name
+  const shopName=shop?.name
+  const [logoutError,report]=useState(false)
+  useEffect(()=>{
+    if(settings.data===null&&location.pathname!=="/login")navigate("/login",{replace:true})
+    if(shop&&location.pathname==="/login")navigate("/data",{replace:true})
+  },[settings.data,shop,location.pathname,navigate])
+  useEffect(()=>{
+    const sync=(event:StorageEvent)=>{if(event.key==="sg-session-change")window.location.replace("/data")}
+    const restore=(event:PageTransitionEvent)=>{if(event.persisted)window.location.reload()}
+    window.addEventListener("storage",sync)
+    window.addEventListener("pageshow",restore)
+    return ()=>{window.removeEventListener("storage",sync);window.removeEventListener("pageshow",restore)}
+  },[])
+  async function logout(){
+    try{
+      await request("/auth/logout",{method:"POST",body:"{}"})
+      qc.clear()
+      accountChanged("/login")
+    }catch{report(true)}
+  }
+  const controls=<><ThemeToggle/><button className="language" onClick={toggle} title={en?"Français":"English"}><Globe size={15}/>{en?"EN":"FR"}</button></>
+  if(settings.isPending)return <Loading/>
+  if(settings.isError&&!shop)return <Failure retry={settings.refetch}/>
+  if(!shop)return <Account controls={controls}/>
   return <div className={"shell"+(dense?" dense":"")+(compact?" compact":"")+(mobile?" mobile":"")}>
     {mobile&&<button className="backdrop" aria-label={t("Fermer","Close")} onClick={()=>setMobile(false)}/>}
     <aside>
@@ -135,8 +151,7 @@ function Shell({toggle}:{toggle:()=>void}){
           return <NavLink key={id} onClick={()=>setMobile(false)} to={paths[id]!} end title={nav[id]} aria-label={nav[id]} className="item">{content}</NavLink>
         })}
       </div>)}</nav>
-      <div className="navfoot">
-        {shop?.demo&&<><hr/><small>{demo}</small></>}</div>
+      <div className="navfoot"><small>{shop.currency}</small></div>
     </aside>
     <main inert={mobile}><header>
       <button className="icon menu" aria-label={menu} onClick={()=>matchMedia("(max-width: 760px)").matches?setMobile(!mobile):setCompact(!compact)}><PanelLeft size={18}/></button>
@@ -144,10 +159,17 @@ function Shell({toggle}:{toggle:()=>void}){
       <button className="search" onClick={search} aria-label={t("Rechercher un produit","Search products")}><Search size={15}/><span>{t("Rechercher un produit","Search products")}</span><kbd>Ctrl K</kbd></button>
       <button className={"status "+(health.isSuccess?"green":"red")} onClick={()=>health.refetch()} aria-label={status} title={status+" · "+t("Vérifier","Check")}><i className="dot"/><span role="status">{status}</span></button>
       <button className="icon bell" title={nav[10]} aria-label={nav[10]} onClick={()=>setAlerts(true)}><Bell size={18}/>{notification.data?.rows.some(a=>!a.is_resolved)&&<i className="dot"/>}</button>
-      <ThemeToggle/>
-      <button className="language" onClick={toggle} title={en?"Français":"English"}><Globe size={15}/>{en?"EN":"FR"}</button>
+      {controls}
+      <button className="icon logout" aria-label={t("Se déconnecter","Sign out")} title={t("Se déconnecter","Sign out")} onClick={logout}><LogOut size={17}/></button>
     </header>
-    <article>{settings.isPending?<Loading/>:!shop?<Failure retry={settings.refetch}/>:<Outlet context={{shop,h,setH,dense,setDense,apply,original:settings.data!.original,toggleLanguage:toggle,money:shop.demo?unit:shop.currency} satisfies Context}/>}</article>
+    <article>{logoutError&&<div role="alert" className="notice">{t("Déconnexion impossible. Vérifiez votre connexion puis réessayez.","Could not sign out. Check your connection and try again.")}</div>}{settings.isPending?<Loading/>:!shop?<Failure retry={settings.refetch}/>:
+      needsSales&&progress.isPending?<Loading/>:
+      needsSales&&progress.isError?<Failure retry={progress.refetch}/>:
+      needsSales&&!progress.data?.ready?<section className="page stack">
+        <h1>{t("Préparons vos recommandations","Get ready for recommendations")}</h1>
+        <p>{t("Ajoutez vos produits et au moins sept dates de vente par produit. Le comptage du stock doit correspondre à la dernière date de vente du magasin.","Add products and at least seven sales dates per product. Count stock as of your store’s latest sales date.")}</p>
+        <div><NavLink className="btn primary" to="/data">{t("Importer mes données","Import my data")}</NavLink></div>
+      </section>:<Outlet context={{shop,h,setH,dense,setDense,original:settings.data!.original,toggleLanguage:toggle,money:({MAD:"DH",EUR:"€",USD:"$",GBP:"£",CAD:"C$",XOF:"CFA",TND:"DT"} as Record<string,string>)[shop.currency]||shop.currency} satisfies Context}/>}</article>
     </main>
     {restored&&<div className="toast" role="status">{t("Connexion rétablie","Connection restored")}</div>}
     {alerts&&<Drawer title={nav[10]} close={()=>setAlerts(false)}>
@@ -156,7 +178,7 @@ function Shell({toggle}:{toggle:()=>void}){
       <NavLink className="btn" to="/alerts" onClick={()=>setAlerts(false)}>{t("Ouvrir le journal","Open alert log")}</NavLink>
       {notification.isPending?<Loading/>:notification.isError?<Failure retry={notification.refetch}/>:!notification.data.rows.length?<p>{t("Aucune alerte enregistrée","No saved alerts")}</p>:
         notification.data.rows.map(a=><div className="row" key={a.id}><div><b>{({stockout:nav[2],overstock:nav[3],replenishment:nav[4]} as Record<string,string>)[a.alert_type]||t("Données","Data")}</b>
-          <p>#{a.product_id} · {a.created_at.slice(0,10)}</p></div>
+          <p>{a.name} · {a.created_at.slice(0,10)}</p></div>
           <span className={"tag "+(a.is_resolved?"green":"yellow")}>{a.is_resolved?t("Traitée","Resolved"):t("Ouverte","Open")}</span></div>)}
     </Drawer>}
   </div>

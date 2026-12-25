@@ -10,6 +10,7 @@ import { request } from "@/services/api"
 import { Loading, Failure, Period, Drawer } from "@/components/Controls"
 import Demand from "@/components/Demand"
 import { Insights } from "@/components/Insights"
+import {Advice} from "./Stock"
 import Health from "@/components/Health"
 
 function Risk({item}:{item:Item}){
@@ -19,7 +20,7 @@ function Risk({item}:{item:Item}){
 }
 
 function Details({r,close}:{r:Item;close:()=>void}){
-  const {t,dt,n,day,reason}=useLocale()
+  const {t,dt,n,day}=useLocale()
   const {money}=useStore()
   const facts=[
     [t("Stock disponible","Available stock"),n(r.available)],
@@ -31,15 +32,12 @@ function Details({r,close}:{r:Item;close:()=>void}){
     [t("Commander le","Order date"),dt(r.order_date,true)],
     [t("Quantité proposée","Recommended quantity"),n(r.order_qty)],
     [t("Capital excédentaire","Excess capital"),n(r.capital,2,money)],
-    ["WAPE",r.wape==null?"—":n(Number(r.wape)*100,2,"%")]
   ]
   return <Drawer title={r.name} close={close}>
     <div className="row"><code>{r.sku}</code><Risk item={r}/></div>
     {facts.map(([k,v])=><div key={k} className="row"><p>{k}</p><b>{v}</b></div>)}
     <hr/>
-    {!r.run?<p>{reason(r.reason)}</p>:
-      <><p>{t("Ventes observées utilisées comme estimation de la demande.","Observed sales are used as a proxy for demand.")}</p>
-      <p className={r.reliability!=="Sous le seuil"?"notice":""}>{reason(r.reason)}</p></>}
+    <Advice r={r}/>
     <Link className="btn" to={"/stockouts?sku="+encodeURIComponent(r.sku)}>{t("Projection quotidienne","Daily projection")}</Link>
     <small>{t("Aucune commande transmise.","No order submitted.")}</small>
   </Drawer>
@@ -53,8 +51,8 @@ function Band({data}:{data:Data}){
   const items=[
     [t("Valeur du stock","Inventory value"),n(data.value),money,t("Produits actifs","Active products")+" · "+n(data.count)],
     [t("Risque de rupture","At risk of stockout"),n(m.at_risk),"/ "+data.valid.length,t("Sur la période","Within horizon")],
-    [t("Capital immobilisé","Tied-up capital"),n(m.capital),money,t("Produits en surstock","Excess SKUs")+" · "+n(m.excess_count)],
-    [t("À réapprovisionner","To replenish"),n(m.order_count),t("réf.","SKUs"),n(m.order_units)+" "+t("unités proposées","units suggested")]
+    [t("Valeur du surplus","Excess stock value"),n(m.capital),money,t("Produits en surstock","Excess products")+" · "+n(m.excess_count)],
+    [t("Produits à commander","Products to order"),n(m.order_count),t("réf.","products"),n(m.order_units)+" "+t("unités proposées","units suggested")]
   ]
   return <section className="band">{items.map(([label,value,unit,sub],i)=>{
     const Icon=[Archive,CircleAlert,Coins,ShoppingCart][i]
@@ -79,7 +77,7 @@ function Inventory({data}:{data:Data}){
   const groups=["normal","at_risk","excess_count","below_safety"]
   const subset=active===4?queue:active===-1?data.rows:bySku(data.rows,data.overview_groups[groups[active]])
   const rows=filterItems(subset,search,risk,sort,dir)
-  const columns:[keyof Item,string][]=[["sku",t("Réf.","SKU")],["name",t("Désignation","Product")],
+  const columns:[keyof Item,string][]=[["sku",t("Réf.","product reference")],["name",t("Désignation","Product")],
     ["available",t("Dispo.","Stock")],["demand",t("Demande","Demand")],["coverage",t("Couv.","Cover")],
     ["risk",t("Risque","Risk")],["order_qty",t("À commander","Order qty")]]
   const setGroup=(i:number)=>{
@@ -93,7 +91,7 @@ function Inventory({data}:{data:Data}){
         <div className="grouped wrap">
           <button className="link insights" onClick={()=>inspect(true)}>{t("Analyser","Analyse")} <ArrowUpRight size={13}/></button>
           {active>=0&&<button className="link" onClick={()=>setGroup(-1)}>{t("Tout afficher","Clear view")}</button>}
-          <label className="filter"><Search size={14}/><input id="product-search" placeholder={t("Produit ou réf.","Product or SKU")} aria-label={t("Chercher","Search")} value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}}/></label>
+          <label className="filter"><Search size={14}/><input id="product-search" placeholder={t("Produit ou réf.","Product or product reference")} aria-label={t("Chercher","Search")} value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}}/></label>
           <label className="filter"><ListFilter size={14}/><select value={risk} aria-label={t("Filtrer le risque","Filter risk")} onChange={e=>{setRisk(e.target.value);setPage(0)}}>
             <option value="">{t("Tous risques","All risks")}</option>{risks.map((k,i)=><option key={k} value={k}>{levels[i]}</option>)}</select></label>
         </div></div>
@@ -142,7 +140,7 @@ export default function Dashboard(){
         <Period value={h} change={setH}/><Link className="btn primary" to="/simulation"><SlidersHorizontal size={16}/>{t("Simuler","Simulate")}</Link>
       </div></div>
     {q.isPending?<Loading/>:q.isError||!d?<Failure retry={q.refetch}/>:!d.count?<div className="empty"><Link className="btn" to="/data">{t("Catalogue vide · Importer vos données","Empty catalogue · Import your data")}</Link></div>:
-    <><Band data={d}/>{d.valid.length<d.count&&<div className="notice">{t("Projections partielles. Vérifier les stocks et les prévisions F2H.","Incomplete projections. Check counts and F2H forecasts.")}</div>}
+    <><Band data={d}/>{!d.valid.length&&<Link className="btn primary" to="/data">{t("Analyser mon magasin","Analyse my store")}</Link>}{d.valid.length<d.count&&<div className="notice">{t("Vérifiez les stocks et relancez l’analyse pour les produits manquants.","Check counts and run the analysis again for missing products.")}</div>}
       <Inventory data={d} key={h+":"+q.dataUpdatedAt}/></>}
   </div>
 }

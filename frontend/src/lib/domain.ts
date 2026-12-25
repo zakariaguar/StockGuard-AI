@@ -6,7 +6,7 @@ export type Shock = Record<Factor, number> & {
   skus:string[]; category:string|null; supplier:number|null
 }
 export type Settings = {
-  decisions:Record<string,string>; import_workspace?:boolean; profile:string; timezone:string; default_overstock_days:number
+  authenticated:boolean; profile:string; timezone:string; default_overstock_days:number
   demo: boolean; name: string; currency: string; presets: Record<string,Shock>
   defaults: { weights:number[]; horizon:Horizon; critical:number; warning:number; review:number; cover:number; high:number; severe:number; wape:number }
 }
@@ -66,7 +66,7 @@ export function date(value:string|null|undefined,en:boolean, year=false) {
 const messages: Record<string,string> = {
   "Stock absent ou réservations incohérentes.":"Missing count or inconsistent reservations.",
   "Date de comptage différente de la dernière vente. Vérifier le stock.":"The count and last sale dates differ. Check the stock.",
-  "Prévision F2H absente ou incomplète. Relancer F2.":"Missing or incomplete F2H forecast. Run F2 again.",
+  "Prévision F2H absente ou incomplète. Relancer F2.":"Update this product’s forecast.",
   "Horizon inférieur au délai fournisseur. Prolonger la prévision.":"The forecast is shorter than the lead time. Extend it.",
   "Aucun jour prévu après le délai fournisseur.":"No forecast day remains after the lead time.",
   "Stock suffisant après le délai sur cet horizon.":"Stock is sufficient after the lead time within this horizon.",
